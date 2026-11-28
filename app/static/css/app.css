@@ -1336,7 +1336,7 @@ mark {
   color: var(--fg-faint);
   white-space: nowrap;
 }
-.icon-cell .used.empty { opacity: .45; }
+.icon-cell .used.unused { opacity: .45; }
 .icon-cell .ops { display: flex; gap: 4px; }
 
 .tbl { width: 100%; border-collapse: collapse; font-size: var(--fs-2); }

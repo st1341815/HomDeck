@@ -417,7 +417,7 @@
       nm.addEventListener('click', () => startRename(cell, ic));
       cell.appendChild(nm);
       if (ic.used) cell.appendChild(el('span', 'used', '被 ' + ic.used + ' 张卡片使用'));
-      else cell.appendChild(el('span', 'used empty', '未使用'));
+      else cell.appendChild(el('span', 'used unused', '未使用'));
       const ops = el('div', 'ops');
       const copy = el('button', 'icon-btn', '⧉');
       copy.type = 'button';
