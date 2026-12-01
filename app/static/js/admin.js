@@ -602,6 +602,20 @@
     };
   }
 
+  // host.docker.internal 是 Docker Desktop 专有名称，Linux 上必然解析失败，
+  // 与其让请求跑一圈再报 Errno -2，不如当场拦住
+  function s3HostCheck() {
+    const ep = s3Form.elements.s3_endpoint.value.trim();
+    const m = /^[a-z]+:\/\/([^/:]+)/i.exec(ep);
+    if (!m) return true;
+    const host = m[1].toLowerCase();
+    if (host === 'host.docker.internal' || host === 'gateway.docker.internal') {
+      s3Say('host.docker.internal 只在 Mac/Windows 版 Docker 存在，Linux 上解析不了——请改填宿主机的局域网 IP', true);
+      return false;
+    }
+    return true;
+  }
+
   async function loadS3Files() {
     const hint = document.getElementById('s3-files-hint');
     const tb = document.querySelector('#s3-files tbody');
@@ -697,6 +711,7 @@
   if (s3Form) {
     s3Form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (!s3HostCheck()) return;
       try {
         const cfg = await api('PUT', '/api/admin/backup/s3', s3Payload());
         s3Fill(cfg);
@@ -708,6 +723,7 @@
     });
 
     document.getElementById('btn-s3-test').addEventListener('click', async () => {
+      if (!s3HostCheck()) return;
       s3Say('正在连接…');
       try {
         const r = await api('POST', '/api/admin/backup/s3/test', s3Payload());

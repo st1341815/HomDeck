@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import socket
 import ssl
 import urllib.error
 import urllib.parse
@@ -79,11 +80,12 @@ class S3Client:
         verify_tls: bool = True,
         timeout: int = 60,
     ):
-        endpoint = (endpoint or "").strip().rstrip("/")
+        endpoint = (endpoint or "").strip()
         if not endpoint:
             raise S3Error("对象存储 Endpoint 未填写")
         if "://" not in endpoint:
             endpoint = "https://" + endpoint
+        endpoint = endpoint.rstrip("/")
         parts = urllib.parse.urlsplit(endpoint)
         if parts.scheme not in ("http", "https"):
             raise S3Error("Endpoint 只支持 http/https")
@@ -132,6 +134,40 @@ class S3Client:
             if encoded:
                 path += "/" + encoded
         return f"{self.scheme}://{self._host()}{path}"
+
+    # ---------- 错误翻译 ----------
+
+    def _explain(self, reason) -> str:
+        """把 socket/ssl 的原始错误翻成「下一步该改什么」。
+
+        这些错在自建对象存储上极高频，原文（Errno -2 / WRONG_VERSION_NUMBER）
+        对使用者毫无指向性。
+        """
+        host = self.netloc.partition(":")[0]
+        if isinstance(reason, socket.gaierror):
+            if host in ("host.docker.internal", "gateway.docker.internal"):
+                return (
+                    f"连不上对象存储：主机名 {host} 在 Linux 版 Docker 里不存在"
+                    "（那是 Docker Desktop for Mac/Windows 的专有名称）。"
+                    "请改成宿主机的局域网 IP，例如 http://192.168.1.10:9000"
+                )
+            if reason.errno in (-2, -3):  # EAI_NONAME / EAI_AGAIN
+                hint = ""
+                if host in ("localhost", "127.0.0.1", "::1"):
+                    hint = (
+                        "；注意：容器内的 localhost 指的是容器自己，"
+                        "要访问宿主机请填宿主机的局域网 IP"
+                    )
+                return f"连不上对象存储：主机名 {host} 解析失败，检查 Endpoint 拼写{hint}"
+            return f"连不上对象存储：域名解析失败（{reason}）"
+        if isinstance(reason, ConnectionRefusedError):
+            return f"连不上对象存储：{self.netloc} 拒绝连接，确认服务在跑、端口没写错"
+        if isinstance(reason, ssl.SSLError) or "SSL" in str(reason):
+            return (
+                f"对象存储 TLS 握手失败：{reason}。"
+                "如果服务本身是 http（内网 MinIO 常见），Endpoint 要写 http:// 而不是 https://"
+            )
+        return f"连不上对象存储：{reason}"
 
     # ---------- 签名与请求 ----------
 
@@ -207,7 +243,7 @@ class S3Client:
                 f"S3 {method} 失败（HTTP {exc.code}）：{_xml_message(raw)}", exc.code, raw
             ) from None
         except urllib.error.URLError as exc:
-            raise S3Error(f"连不上对象存储：{exc.reason}") from None
+            raise S3Error(self._explain(exc.reason)) from None
         except TimeoutError:
             raise S3Error(f"对象存储 {self.timeout}s 无响应") from None
 
