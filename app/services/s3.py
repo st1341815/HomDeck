@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import ipaddress
 import socket
 import ssl
 import urllib.error
@@ -39,6 +40,18 @@ def _uri_encode(s: str) -> str:
     S3 的 canonical 请求里 / 也必须编码成 %2F。
     """
     return urllib.parse.quote(str(s), safe="-_.~")
+
+
+def _is_ip_host(netloc: str) -> bool:
+    """netloc 的主机部分是不是 IP / localhost（这类 endpoint 不能走 virtual-host）。"""
+    host = netloc.partition(":")[0].strip("[]").strip()
+    if host.lower() in ("localhost", "127.0.0.1", "::1"):
+        return True
+    try:
+        ipaddress.ip_address(host)
+        return True
+    except ValueError:
+        return False
 
 
 def _xml_message(body: str) -> str:
@@ -100,6 +113,13 @@ class S3Client:
         self.access_key = (access_key or "").strip()
         self.secret_key = (secret_key or "").strip()
         self.path_style = bool(path_style)
+        self.path_style_forced = False
+        # virtual-host 寻址要求 bucket 能当子域名用。Endpoint 是 IP 时，
+        # 拼出来的是 homedeck.192.168.11.8 这种不存在的主机名，必然解析失败。
+        # 与其让用户对着 Errno -2 猜，不如直接降级并说明。
+        if not self.path_style and _is_ip_host(self.netloc):
+            self.path_style = True
+            self.path_style_forced = True
         self.timeout = timeout
 
         if not self.bucket:
@@ -144,6 +164,8 @@ class S3Client:
         对使用者毫无指向性。
         """
         host = self.netloc.partition(":")[0]
+        actual = self._host()  # 真实请求的主机名（virtual-host 时带 bucket 前缀）
+        actual_host = actual.partition(":")[0]
         if isinstance(reason, socket.gaierror):
             if host in ("host.docker.internal", "gateway.docker.internal"):
                 return (
@@ -158,7 +180,16 @@ class S3Client:
                         "；注意：容器内的 localhost 指的是容器自己，"
                         "要访问宿主机请填宿主机的局域网 IP"
                     )
-                return f"连不上对象存储：主机名 {host} 解析失败，检查 Endpoint 拼写{hint}"
+                extra = ""
+                if actual_host != host:
+                    extra = (
+                        "（这个主机名是 virtual-host 寻址拼出来的：把 bucket 名当成了子域名。"
+                        "自建服务、MinIO、以及任何 IP 地址都要勾选「路径风格寻址」）"
+                    )
+                return (
+                    f"连不上对象存储：主机名 {actual_host} 解析失败，"
+                    f"检查 Endpoint 拼写{hint}{extra}"
+                )
             return f"连不上对象存储：域名解析失败（{reason}）"
         if isinstance(reason, ConnectionRefusedError):
             return f"连不上对象存储：{self.netloc} 拒绝连接，确认服务在跑、端口没写错"
