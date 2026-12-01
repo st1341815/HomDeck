@@ -1194,6 +1194,39 @@ mark {
 /* ---------- 访问统计 ---------- */
 /* .card-box 默认 620 宽（设置/备份表单用），统计页要摊开 */
 .card-box.wide { max-width: none; }
+
+/* ---------- 对象存储备份 ---------- */
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.ellip {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font: 400 10px/1.7 var(--mono);
+  white-space: nowrap;
+}
+.tag.ok { color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.tag.bad { color: var(--danger); background: color-mix(in srgb, var(--danger) 16%, transparent); }
+
+/* 勾选项要和输入框并排，不能沿用 .field 的竖排 */
+.field.check { flex-direction: row; align-items: center; gap: var(--sp-2); }
+.field.check > span { white-space: nowrap; font: 400 var(--fs-3)/1 inherit; color: var(--fg); }
+.field.check input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  flex: none;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+#s3-msg { margin-left: var(--sp-1); }
+#s3-files td:last-child { white-space: nowrap; }
+#s3-files .btn + .btn { margin-left: 6px; }
 .card-box h3 {
   margin: 0 0 var(--sp-3);
   font: 600 var(--fs-2)/1 var(--mono);

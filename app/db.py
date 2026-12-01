@@ -103,6 +103,18 @@ def _seed_settings(conn: sqlite3.Connection) -> None:
         "lan_cidrs": config.DEFAULT_LAN_CIDRS,
         "footer": "",
         "require_login": "0",
+        # 对象存储备份：默认全空 + 关闭，配好之后由管理员手动打开
+        "s3_endpoint": "",
+        "s3_region": "us-east-1",
+        "s3_bucket": "",
+        "s3_access_key": "",
+        "s3_secret_key": "",
+        "s3_prefix": "homedeck/",
+        "s3_path_style": "1",
+        "s3_verify_tls": "1",
+        "s3_backup_enabled": "0",
+        "s3_backup_every_h": "24",
+        "s3_keep": "7",
     }
     conn.executemany(
         "INSERT OR IGNORE INTO setting(key, value) VALUES (?,?)", list(defaults.items())

@@ -545,6 +545,197 @@
     }
   });
 
+  /* ---------- 对象存储备份 ---------- */
+
+  const s3Form = document.getElementById('s3-form');
+  const s3Msg = document.getElementById('s3-msg');
+
+  function fmtSize(n) {
+    n = Number(n) || 0;
+    if (n < 1024) return n + ' B';
+    if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+    return (n / 1048576).toFixed(1) + ' MB';
+  }
+
+  function s3Say(text, isErr) {
+    s3Msg.textContent = text || '';
+    s3Msg.classList.toggle('err', !!isErr);
+  }
+
+  function s3Fill(cfg) {
+    const f = s3Form.elements;
+    f.s3_endpoint.value = cfg.s3_endpoint || '';
+    f.s3_region.value = cfg.s3_region || 'us-east-1';
+    f.s3_bucket.value = cfg.s3_bucket || '';
+    f.s3_access_key.value = cfg.s3_access_key || '';
+    f.s3_secret_key.value = '';                    // 明文永不回显
+    f.s3_secret_key.placeholder = cfg.has_secret ? '已设置，留空不修改' : '未设置';
+    f.s3_prefix.value = cfg.s3_prefix || 'homedeck/';
+    // 频率下拉只有几个常用档；库里若存了别的值（比如 1 小时），
+    // 直接赋值会让 select 变空白，所以动态补一个选项
+    const sel = f.s3_backup_every_h;
+    const every = String(cfg.s3_backup_every_h || '24');
+    if (!Array.prototype.some.call(sel.options, (o) => o.value === every)) {
+      sel.appendChild(new Option('每 ' + every + ' 小时（自定义）', every));
+    }
+    sel.value = every;
+    f.s3_keep.value = String(cfg.s3_keep || '7');
+    f.s3_path_style.checked = String(cfg.s3_path_style) === '1';
+    f.s3_verify_tls.checked = String(cfg.s3_verify_tls) === '1';
+    f.s3_backup_enabled.checked = String(cfg.s3_backup_enabled) === '1';
+  }
+
+  function s3Payload() {
+    const f = s3Form.elements;
+    return {
+      s3_endpoint: f.s3_endpoint.value.trim(),
+      s3_region: f.s3_region.value.trim(),
+      s3_bucket: f.s3_bucket.value.trim(),
+      s3_access_key: f.s3_access_key.value.trim(),
+      s3_secret_key: f.s3_secret_key.value,
+      s3_prefix: f.s3_prefix.value.trim(),
+      s3_backup_every_h: f.s3_backup_every_h.value,
+      s3_keep: f.s3_keep.value,
+      s3_path_style: f.s3_path_style.checked,
+      s3_verify_tls: f.s3_verify_tls.checked,
+      s3_backup_enabled: f.s3_backup_enabled.checked,
+    };
+  }
+
+  async function loadS3Files() {
+    const hint = document.getElementById('s3-files-hint');
+    const tb = document.querySelector('#s3-files tbody');
+    tb.innerHTML = '';
+    try {
+      const d = await api('GET', '/api/admin/backup/s3/files');
+      const files = d.files || [];
+      hint.textContent = files.length
+        ? '共 ' + files.length + ' 份，最新的在最上面。恢复前会自动把当前库另存一份。'
+        : '还没有远端备份。配好之后点「立即备份」试一次。';
+      files.forEach((f) => {
+        // 后端返回的是完整 key；列表里只显示文件名
+        const name = String(f.key || '').split('/').pop();
+        const tr = el('tr');
+        tr.appendChild(el('td', 'mono ellip', name));
+        tr.appendChild(el('td', 'num mono', fmtSize(f.size)));
+        tr.appendChild(el('td', 'mono', fmtDT(f.last_modified)));
+        const td = el('td');
+        const bR = el('button', 'btn mini', '恢复');
+        bR.type = 'button';
+        bR.addEventListener('click', async () => {
+          if (!confirm('从 ' + name + ' 恢复？当前数据会先另存为 app.db.bak.*')) return;
+          bR.disabled = true;
+          try {
+            await api('POST', '/api/admin/backup/s3/restore', { key: f.key });
+            alert('恢复完成，建议重启容器后刷新');
+            location.reload();
+          } catch (ex) {
+            alert(ex.message);
+            bR.disabled = false;
+          }
+        });
+        const bD = el('button', 'btn mini danger', '删除');
+        bD.type = 'button';
+        bD.addEventListener('click', async () => {
+          if (!confirm('删除远端备份 ' + name + '？不可恢复')) return;
+          try {
+            await api('DELETE', '/api/admin/backup/s3/files', { key: f.key });
+            await loadS3Files();
+          } catch (ex) {
+            alert(ex.message);
+          }
+        });
+        td.appendChild(bR);
+        td.appendChild(bD);
+        tr.appendChild(td);
+        tb.appendChild(tr);
+      });
+    } catch (ex) {
+      hint.textContent = ex.message;
+    }
+  }
+
+  async function loadBackupLog() {
+    const tb = document.querySelector('#backup-log tbody');
+    if (!tb) return;
+    tb.innerHTML = '';
+    try {
+      const d = await api('GET', '/api/admin/backup/log?limit=20');
+      (d.rows || []).forEach((r) => {
+        const tr = el('tr');
+        tr.appendChild(el('td', 'mono', fmtDT(r.created_at)));
+        tr.appendChild(el('td', null, r.action));
+        tr.appendChild(el('td', 'mono ellip', r.target || '—'));
+        const st = el('td');
+        st.appendChild(el('span', 'tag ' + (r.status === 'ok' ? 'ok' : 'bad'),
+          r.status === 'ok' ? '成功' : '失败'));
+        tr.appendChild(st);
+        tr.appendChild(el('td', 'dim', r.message || ''));
+        tb.appendChild(tr);
+      });
+      if (!tb.children.length) {
+        const tr = el('tr');
+        const td = el('td', 'dim', '还没有备份记录');
+        td.colSpan = 5;
+        tr.appendChild(td);
+        tb.appendChild(tr);
+      }
+    } catch (ex) {
+      /* 静默：列表读不到不该打断页面 */
+    }
+  }
+
+  async function loadS3() {
+    try {
+      s3Fill(await api('GET', '/api/admin/backup/s3'));
+    } catch (ex) {
+      s3Say(ex.message, true);
+    }
+    await Promise.all([loadS3Files(), loadBackupLog()]);
+  }
+
+  if (s3Form) {
+    s3Form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const cfg = await api('PUT', '/api/admin/backup/s3', s3Payload());
+        s3Fill(cfg);
+        s3Say('配置已保存');
+        await loadS3Files();
+      } catch (ex) {
+        s3Say(ex.message, true);
+      }
+    });
+
+    document.getElementById('btn-s3-test').addEventListener('click', async () => {
+      s3Say('正在连接…');
+      try {
+        const r = await api('POST', '/api/admin/backup/s3/test', s3Payload());
+        s3Say(r.message);
+      } catch (ex) {
+        s3Say(ex.message, true);
+      }
+    });
+
+    document.getElementById('btn-s3-run').addEventListener('click', async () => {
+      const btn = document.getElementById('btn-s3-run');
+      btn.disabled = true;
+      s3Say('正在打包并上传…');
+      try {
+        const r = await api('POST', '/api/admin/backup/s3/run', {});
+        let msg = '已上传 ' + r.key + '（' + fmtSize(r.size) + '）';
+        if (r.deleted) msg += '，清理 ' + r.deleted + ' 份超出保留数的旧备份';
+        s3Say(msg);
+        await Promise.all([loadS3Files(), loadBackupLog()]);
+      } catch (ex) {
+        s3Say(ex.message, true);
+        await loadBackupLog();
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  }
+
   /* ---------- 日志 ---------- */
 
   function renderAudit(rows) {
@@ -812,6 +1003,8 @@
     });
     // 统计每次进来都重算——数字会变，缓存没意义
     if (btn.dataset.tab === 'visits') loadVisits();
+    // 备份页同理：远端列表与流水都要现读
+    if (btn.dataset.tab === 'backup') loadS3();
   });
 
   load().catch((ex) => {

@@ -86,3 +86,17 @@ CREATE TABLE IF NOT EXISTS visit (
 CREATE INDEX IF NOT EXISTS ix_visit_created ON visit(created_at DESC);
 CREATE INDEX IF NOT EXISTS ix_visit_day ON visit(day);
 CREATE INDEX IF NOT EXISTS ix_visit_item ON visit(item_id);
+
+-- 备份流水：本地下载 / 上传对象存储 / 从远端恢复，成功失败都记一条。
+-- 定时备份失败时这里是唯一的现场（容器日志会被重启冲掉）。
+CREATE TABLE IF NOT EXISTS backup_log (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind       TEXT NOT NULL DEFAULT '',   -- s3
+  action     TEXT NOT NULL DEFAULT '',   -- upload / restore / rotate
+  target     TEXT NOT NULL DEFAULT '',   -- 远端 key
+  size       INTEGER NOT NULL DEFAULT 0,
+  status     TEXT NOT NULL DEFAULT '',   -- ok / fail
+  message    TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_backup_log_created ON backup_log(created_at DESC);

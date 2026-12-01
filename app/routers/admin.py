@@ -338,3 +338,155 @@ async def restore_backup(request: Request, file: UploadFile = File(...)):
         return JSONResponse({"error": str(exc)}, status_code=400)
     db.audit(user["id"], "backup.restore", "", security.client_ip(request), "")
     return {"ok": True}
+
+
+# ---------- 对象存储（S3 兼容）备份 ----------
+
+
+@router.get("/api/admin/backup/s3")
+def get_s3_config(request: Request):
+    security.require_admin(request)
+    return backup_svc.s3_settings(mask_secret=True)
+
+
+@router.put("/api/admin/backup/s3")
+async def save_s3_config(request: Request):
+    user = _guard(request, "write")
+    body = await request.json()
+
+    def pick(key: str) -> str:
+        return str(body.get(key, "") or "").strip()
+
+    endpoint = pick("s3_endpoint")
+    if endpoint and "://" not in endpoint:
+        endpoint = "https://" + endpoint
+    if endpoint and not re.match(r"^https?://[^/\s]+", endpoint):
+        return JSONResponse({"error": "Endpoint 格式应为 https://主机[:端口]"}, status_code=400)
+
+    try:
+        every_h = max(1, min(int(pick("s3_backup_every_h") or 24), 720))
+        keep = max(1, min(int(pick("s3_keep") or 7), 100))
+    except ValueError:
+        return JSONResponse({"error": "备份频率与保留份数必须是整数"}, status_code=400)
+
+    prefix = pick("s3_prefix").lstrip("/")
+    if prefix and not prefix.endswith("/"):
+        prefix += "/"
+
+    values = {
+        "s3_endpoint": endpoint[:300],
+        "s3_region": (pick("s3_region") or "us-east-1")[:64],
+        "s3_bucket": pick("s3_bucket")[:128],
+        "s3_access_key": pick("s3_access_key")[:256],
+        "s3_prefix": prefix[:200],
+        "s3_path_style": "1" if body.get("s3_path_style", True) else "0",
+        "s3_verify_tls": "1" if body.get("s3_verify_tls", True) else "0",
+        "s3_backup_enabled": "1" if body.get("s3_backup_enabled") else "0",
+        "s3_backup_every_h": str(every_h),
+        "s3_keep": str(keep),
+    }
+    # Secret 留空 = 保持原值（前端永远拿不到明文，也就不可能回填）
+    secret = pick("s3_secret_key")
+    if secret:
+        values["s3_secret_key"] = secret[:512]
+    for k, v in values.items():
+        db.set_setting(k, v)
+    db.audit(
+        user["id"], "backup.s3.config",
+        values["s3_endpoint"] + "/" + values["s3_bucket"], security.client_ip(request), "",
+    )
+    return {"ok": True, **backup_svc.s3_settings(mask_secret=True)}
+
+
+@router.post("/api/admin/backup/s3/test")
+async def test_s3(request: Request):
+    import asyncio
+
+    _guard(request, "write")
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    override = {k: v for k, v in (body or {}).items() if k.startswith("s3_")}
+    try:
+        n = await asyncio.to_thread(lambda: backup_svc.s3_client(override).ping())
+    except backup_svc.BackupError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    except Exception as exc:
+        return JSONResponse({"error": f"连接失败：{exc}"}, status_code=400)
+    return {"ok": True, "message": f"连接正常，Bucket 可读（前缀下现有 {n} 个对象）"}
+
+
+@router.post("/api/admin/backup/s3/run")
+async def run_s3_backup(request: Request):
+    import asyncio
+
+    from ..services import scheduler
+
+    user = _guard(request, "write")
+    try:
+        result = await asyncio.to_thread(scheduler.run_backup, "manual")
+    except backup_svc.BackupError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    except Exception as exc:
+        return JSONResponse({"error": f"备份失败：{exc}"}, status_code=400)
+    if result is None:
+        return JSONResponse({"error": "已有备份正在进行，请稍后再试"}, status_code=409)
+    db.audit(user["id"], "backup.s3.upload", result["key"], security.client_ip(request), "")
+    return {"ok": True, **result}
+
+
+@router.get("/api/admin/backup/s3/files")
+async def list_s3_files(request: Request):
+    import asyncio
+
+    security.require_admin(request)
+    try:
+        files = await asyncio.to_thread(backup_svc.list_s3_backups)
+    except backup_svc.BackupError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    except Exception as exc:
+        return JSONResponse({"error": f"读取远端列表失败：{exc}"}, status_code=400)
+    return {"files": files, "config": backup_svc.s3_settings(mask_secret=True)}
+
+
+@router.post("/api/admin/backup/s3/restore")
+async def restore_s3(request: Request):
+    import asyncio
+
+    user = _guard(request, "write")
+    body = await request.json()
+    key = (body.get("key") or "").strip()
+    if not key:
+        return JSONResponse({"error": "未指定要恢复的文件"}, status_code=400)
+    try:
+        await asyncio.to_thread(backup_svc.restore_from_s3, key)
+    except backup_svc.BackupError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    except Exception as exc:
+        return JSONResponse({"error": f"恢复失败：{exc}"}, status_code=400)
+    db.audit(user["id"], "backup.s3.restore", key, security.client_ip(request), "")
+    return {"ok": True}
+
+
+@router.delete("/api/admin/backup/s3/files")
+async def delete_s3_file(request: Request):
+    import asyncio
+
+    user = _guard(request, "write")
+    body = await request.json()
+    key = (body.get("key") or "").strip()
+    try:
+        await asyncio.to_thread(backup_svc.delete_s3_backup, key)
+    except backup_svc.BackupError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    except Exception as exc:
+        return JSONResponse({"error": f"删除失败：{exc}"}, status_code=400)
+    db.audit(user["id"], "backup.s3.delete", key, security.client_ip(request), "")
+    return {"ok": True}
+
+
+@router.get("/api/admin/backup/log")
+def backup_logs(request: Request, limit: int = 20):
+    security.require_admin(request)
+    return {"rows": backup_svc.recent_logs(limit)}

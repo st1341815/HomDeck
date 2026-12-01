@@ -45,8 +45,12 @@ async def lifespan(app: FastAPI):
             log.info("访问统计：清理 %d 条超过 %d 天的记录", dropped, config.VISIT_KEEP_DAYS)
     except Exception:  # 清理同理
         log.exception("访问统计清理失败，已跳过")
+    from .services import scheduler
+
+    scheduler.start()
     log.info("HomDeck %s 启动，数据目录 %s", config.VERSION, config.DATA_DIR)
     yield
+    await scheduler.stop()
     db.close()
 
 
