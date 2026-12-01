@@ -88,12 +88,13 @@
   </section>
 
   <section class="pane" id="pane-backup">
-    <div class="card-box">
+    {# 备份页所有卡片统一用 wide：整页等宽，不再出现窄卡夹宽卡 #}
+    <div class="card-box wide">
       <h2>导出备份</h2>
       <p class="hint">包含全部数据（SQLite + 上传图标 + 会话密钥），一个 zip 带全部。当前运行版本 <b>v{{ version }}</b>。</p>
       <a class="btn primary" href="/api/admin/backup" id="btn-backup">下载备份 zip</a>
     </div>
-    <div class="card-box">
+    <div class="card-box wide">
       <h2>从备份恢复</h2>
       <p class="hint">会先把当前数据库另存为 <code>app.db.bak.时间戳</code> 再替换；恢复后建议重启容器。</p>
       <input type="file" id="restore-file" accept=".zip">
