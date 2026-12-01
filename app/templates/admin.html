@@ -7,6 +7,7 @@
     <span class="brand-icon">{{ site_icon }}</span>
     <h1 class="brand-name">{{ site_name }}</h1>
     <span class="net-tag lan">管理</span>
+    <span class="ver-tag" title="HomDeck 版本 {{ version }}（对应镜像 tag homedeck:local）">v{{ version }}</span>
   </div>
   <div class="topbar-actions">
     <a class="btn ghost" href="/">← 面板</a>
@@ -89,7 +90,7 @@
   <section class="pane" id="pane-backup">
     <div class="card-box">
       <h2>导出备份</h2>
-      <p class="hint">包含全部数据（SQLite + 上传图标 + 会话密钥），一个 zip 带全部。</p>
+      <p class="hint">包含全部数据（SQLite + 上传图标 + 会话密钥），一个 zip 带全部。当前运行版本 <b>v{{ version }}</b>。</p>
       <a class="btn primary" href="/api/admin/backup" id="btn-backup">下载备份 zip</a>
     </div>
     <div class="card-box">

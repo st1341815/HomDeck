@@ -291,6 +291,18 @@ mark {
   text-overflow: ellipsis;
 }
 
+/* 顶栏版本徽标：部署后核对线上版本用，不做交互 */
+.ver-tag {
+  flex: none;
+  padding: 3px 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font: 400 10px/1 var(--mono);
+  letter-spacing: .02em;
+  color: var(--fg-faint);
+  white-space: nowrap;
+}
+
 /* 仅在外网访问时出现，内网使用时不占注意力 */
 .net-tag {
   font: 600 var(--fs-1)/1 var(--mono);
@@ -868,13 +880,29 @@ mark {
 .foot {
   position: relative;
   z-index: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
   text-align: center;
   padding: 8px 24px calc(32px + env(safe-area-inset-bottom));
   color: var(--hero-dim);
   font: 400 var(--fs-1)/1.6 var(--mono);
   letter-spacing: .04em;
   text-shadow: var(--title-shadow);
+}
+.foot-text { white-space: nowrap; }
+/* 版本号做成小胶囊：和页脚文案区分开，但也不抢眼 */
+.foot-ver {
   white-space: nowrap;
+  padding: 0 7px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 10px;
+  line-height: 16px;
+  letter-spacing: .06em;
+  opacity: .6;
 }
 
 /* ---------- 9. 登录 ---------- */

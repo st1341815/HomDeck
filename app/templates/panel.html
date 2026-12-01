@@ -84,9 +84,11 @@
     </div>
   </main>
 
-  {% if data.site.footer %}
-  <footer class="foot">{{ data.site.footer }}</footer>
-  {% endif %}
+  {# 版本号无条件显示：核对线上是不是最新版，一眼就能看出，不必去翻容器 #}
+  <footer class="foot">
+    {% if data.site.footer %}<span class="foot-text">{{ data.site.footer }}</span>{% endif %}
+    <span class="foot-ver" title="HomDeck {{ version }}">v{{ version }}</span>
+  </footer>
 </div>
 
 <script src="/static/js/panel.js?v={{ version }}" defer></script>
