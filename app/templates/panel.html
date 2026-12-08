@@ -57,6 +57,11 @@
         <a class="card" href="{{ it.url }}" target="{{ it.target }}" rel="noopener noreferrer"
            data-id="{{ it.id }}" data-name="{{ it.name }}" data-desc="{{ it.description }}"
            title="{{ it.name }}{% if it.description %} · {{ it.description }}{% endif %}">
+          {# 探活角标：JS 拿到 /api/probe 结果后才显示，没结果就保持不占位 #}
+          <span class="card-probe" hidden>
+            <span class="card-probe-dot"></span>
+            <span class="card-probe-text"></span>
+          </span>
           <span class="card-icon{% if not it.icon %} is-text{% endif %}">
             {% if it.icon.startswith('/') %}
             <img src="{{ it.icon }}" alt="" loading="lazy" decoding="async">
@@ -66,7 +71,10 @@
             {{ it.initial }}
             {% endif %}
           </span>
-          <span class="card-name">{{ it.name }}</span>
+          <span class="card-meta">
+            <span class="card-name">{{ it.name }}</span>
+            <span class="card-desc">{{ it.description }}</span>
+          </span>
         </a>
         {% endfor %}
       </div>

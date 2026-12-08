@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 
 from .. import db, security
 from ..rendering import render
-from ..services import visits
+from ..services import probe, visits
 
 router = APIRouter()
 
@@ -17,19 +17,22 @@ def _pick_url(item: dict, lan: bool) -> str:
     return item.get("url_wan") or item.get("url_lan") or ""
 
 
-def build_panel(ip: str) -> dict:
-    lan = security.is_lan(ip)
-    groups = [dict(r) for r in db.all_rows("SELECT * FROM grp WHERE visible=1 ORDER BY sort, id")]
+def _visible_items(lan: bool) -> list[dict]:
+    """面板上真正会显示的卡片，带上按来源选好的 URL。
+
+    渲染和探活共用这一份：探活只针对看得见的卡片，接口也不接受外部传入地址。
+    """
     items = [dict(r) for r in db.all_rows("SELECT * FROM item ORDER BY sort, id")]
-    by_group: dict[int, list] = {}
+    out: list[dict] = []
     for it in items:
         url = _pick_url(it, lan)
         if not url:
             continue
         name = it["name"]
-        by_group.setdefault(it["group_id"], []).append(
+        out.append(
             {
                 "id": it["id"],
+                "group_id": it["group_id"],
                 "name": name,
                 "url": url,
                 # 双地址都下发，前端可手动切换内网/外网而不必刷新页面
@@ -41,6 +44,15 @@ def build_panel(ip: str) -> dict:
                 "target": it["target"],
             }
         )
+    return out
+
+
+def build_panel(ip: str) -> dict:
+    lan = security.is_lan(ip)
+    groups = [dict(r) for r in db.all_rows("SELECT * FROM grp WHERE visible=1 ORDER BY sort, id")]
+    by_group: dict[int, list] = {}
+    for it in _visible_items(lan):
+        by_group.setdefault(it["group_id"], []).append(it)
     out = []
     for g in groups:
         cards = by_group.get(g["id"], [])
@@ -52,27 +64,50 @@ def build_panel(ip: str) -> dict:
             "footer": db.get_setting("footer", ""),
             "theme": db.get_setting("theme", "auto"),
             "accent": db.get_setting("accent", ""),
+            "probe": db.get_setting("probe_enabled", "1") == "1",
         },
         "is_lan": lan,
         "groups": out,
     }
 
 
+def _blocked_by_login(request: Request) -> bool:
+    user = security.session_user(request)
+    return not user and db.get_setting("require_login", "0") == "1"
+
+
 @router.get("/")
 def index(request: Request):
-    user = security.session_user(request)
-    if not user and db.get_setting("require_login", "0") == "1":
+    if _blocked_by_login(request):
         return RedirectResponse("/login", status_code=303)
     data = build_panel(security.client_ip(request))
-    return render("panel.html", request, {"data": data, "user": user})
+    return render("panel.html", request, {"data": data, "user": security.session_user(request)})
 
 
 @router.get("/api/panel")
 def panel_api(request: Request):
-    user = security.session_user(request)
-    if not user and db.get_setting("require_login", "0") == "1":
+    if _blocked_by_login(request):
         return JSONResponse({"error": "请先登录"}, status_code=401)
     return build_panel(security.client_ip(request))
+
+
+@router.get("/api/probe")
+async def probe_api(request: Request):
+    """首页卡片连通性，前端在首屏渲染完之后才来问。
+
+    返回 {"enabled": bool, "results": {"<item_id>": {"state": ..., "latency_ms"/"reason"}}}
+    enabled=false 时前端什么也不画（设置里关掉了探活）。
+    """
+    if _blocked_by_login(request):
+        return JSONResponse({"error": "请先登录"}, status_code=401)
+    if db.get_setting("probe_enabled", "1") != "1":
+        return {"enabled": False, "results": {}}
+    ip = security.client_ip(request)
+    # 探活是主动发起的连接，按 IP 限流，防止有人写脚本反复触发
+    security.rate_limit(f"probe:{ip}", 120)
+    items = _visible_items(security.is_lan(ip))
+    results = await probe.probe_items(items)
+    return {"enabled": True, "results": results}
 
 
 @router.post("/api/visit")

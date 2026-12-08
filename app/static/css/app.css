@@ -755,56 +755,58 @@ mark {
   font-variant-numeric: tabular-nums;
 }
 
-/* --- 玻璃键网格：1440 下 9 列 × ≈130px，23 个入口 4 行 --- */
+/* --- 卡片网格：整卡玻璃（对标 Atlas 的形态），图标 44 + 名称/描述两行 ---
+   1440 下 5 列 × ≈241px。列宽从 120 提到 212 是因为卡片从「竖条图标」变成
+   「横向信息条」：icon 44 + gap 12 + 两行文字，低于 212 描述就只剩一个省略号。 */
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(auto-fill, minmax(212px, 1fr));
+  gap: 14px;
 }
 
-/* 卡片本身完全透明：玻璃只包图标，标题落在玻璃外（Sun-Panel 的 icon 模式） */
+/* 整卡是一块玻璃，图标只是玻璃里的裸图形——不做「卡片里再套一块玻璃」，
+   两层玻璃叠在一起会在壁纸上糊成一块脏斑。 */
 .card {
+  position: relative;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
-  background: none;
-  border: 0;
-  padding: 0;
+  min-height: 68px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1px solid var(--glass-line);
+  background: var(--glass);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(12px) saturate(130%);
+  backdrop-filter: blur(12px) saturate(130%);
   text-decoration: none;
+  transition: background var(--t-fast) var(--ease),
+              border-color var(--t-fast) var(--ease),
+              box-shadow var(--t-base) var(--ease);
 }
 
 .card-icon {
   display: grid;
   place-items: center;
-  width: 76px;
-  height: 76px;
+  width: 44px;
+  height: 44px;
   flex-shrink: 0;
   line-height: 1;
-  font-size: 44px;
-  border-radius: 20px;
-  border: 1px solid var(--glass-line);
-  background: var(--glass);
-  box-shadow: var(--glass-shadow);
-  -webkit-backdrop-filter: blur(14px) saturate(130%);
-  backdrop-filter: blur(14px) saturate(130%);
-  transition: background var(--t-fast) var(--ease),
-              border-color var(--t-fast) var(--ease),
-              box-shadow var(--t-base) var(--ease),
-              transform var(--t-fast) var(--ease);
+  font-size: 26px;
+  border-radius: 10px;
 }
 
 .card-icon img {
-  width: 52px;
-  height: 52px;
+  width: 40px;
+  height: 40px;
   object-fit: contain;
-  border-radius: var(--r-2);
+  border-radius: 8px;
 }
 
-/* Sun-Panel 的同款三层光晕：同色扩散 + 1px 亮边 + 黑扩散。不做位移，网格里位移会互相挤 */
+/* 光晕留在卡面上：同色扩散 + 1px 亮边 + 黑扩散，不做位移，网格里位移会互相挤 */
 @media (hover: hover) {
-  .card:hover .card-icon {
+  .card:hover {
     background: var(--glass-hover);
     border-color: var(--glass-line-hover);
     box-shadow:
@@ -814,29 +816,29 @@ mark {
   }
 }
 
-.card:active .card-icon {
-  transform: scale(.97);
-  box-shadow: inset 0 2px 8px rgba(0, 0, 0, .32);
-}
+.card:active { box-shadow: inset 0 2px 8px rgba(0, 0, 0, .32); }
 
-.card:focus-visible { outline: none; }
-.card:focus-visible .card-icon {
-  outline: 2px solid var(--ring);
-  outline-offset: 3px;
-}
+.card:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
 
-/* 首字母兜底：同样在玻璃键里，只是换成强调色的等宽字 */
+/* 首字母兜底：强调色的等宽字，跟真图标有明显区别 */
 .card-icon.is-text {
-  font: 700 var(--fs-6)/1 var(--mono);
+  font: 700 22px/1 var(--mono);
   color: var(--accent-text);
 }
 
+/* 文字列：两行，各自单行省略。中文必须 nowrap，靠 width 收不住 */
+.card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
 .card-name {
-  max-width: 100%;
-  font-size: var(--fs-2);
-  font-weight: 500;
-  line-height: 1.35;
-  text-align: center;
+  font-size: var(--fs-3);
+  font-weight: 600;
+  line-height: 1.3;
   color: var(--key-title);
   text-shadow: var(--title-shadow);
   white-space: nowrap;
@@ -844,8 +846,76 @@ mark {
   text-overflow: ellipsis;
 }
 
-/* 描述在 icon 模式下不进卡片（Sun-Panel 也是这么分的）：留在 title 属性里 */
-.card-desc { display: none; }
+.card-desc {
+  font-size: var(--fs-1);
+  line-height: 1.3;
+  color: var(--hero-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 描述为空时不留一行空白 */
+.card-desc:empty { display: none; }
+
+/* 探活角标：常态只有一个 6px 状态点，鼠标悬停卡片才展开延迟；
+   连不上时直接展开文字——故障必须一眼看见，延迟可以按需再看。 */
+.card-probe {
+  position: absolute;
+  top: 7px;
+  right: 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: var(--r-pill);
+  font: 500 10px/14px var(--mono);
+  letter-spacing: .02em;
+  color: var(--hero-dim);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--t-base) var(--ease),
+              background var(--t-fast) var(--ease);
+}
+
+.card-probe[data-state] { opacity: 1; }
+
+.card-probe-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--ink-400);
+}
+
+.card-probe-text { display: none; }
+
+.card-probe[data-state="online"] .card-probe-dot { background: var(--green-500); }
+.card:hover .card-probe[data-state="online"] {
+  padding: 1px 5px;
+  background: rgba(127, 127, 127, .16);
+}
+.card:hover .card-probe[data-state="online"] .card-probe-text { display: inline; }
+
+/* 故障态常驻展开；文字列让位，长名字不会被「不可达」压住 */
+.card-probe[data-state="offline"] {
+  padding: 1px 5px;
+  background: rgba(127, 127, 127, .16);
+}
+.card-probe[data-state="offline"] .card-probe-dot { background: var(--red-500); }
+.card-probe[data-state="offline"] .card-probe-text { display: inline; }
+
+.card.has-probe-warn .card-meta { padding-right: 46px; }
+
+/* 有文字时给名称让位，避免压住标题尾部 */
+.card.has-probe { padding-right: 13px; }
+.card.has-probe-warn .card-meta { padding-right: 46px; }
+
+@keyframes probe-pulse {
+  50% { opacity: .3; }
+}
+
+/* 只有绿点时不占文字的宽度：把 meta 右侧留白交给 has-probe-warn 控制 */
 
 /* ---------- 8. 空状态 / 页脚 ---------- */
 .empty {
@@ -1494,12 +1564,15 @@ mark {
   .dock { top: calc(12px + env(safe-area-inset-top)); right: 12px; gap: 6px; }
   .dock-btn { height: 34px; padding: 0 12px; }
   .dock-wan { height: 34px; padding: 0 10px; }
-  .grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 14px; }
-  .card { gap: 8px; }
-  .card-icon { width: 68px; height: 68px; font-size: 38px; border-radius: 18px; }
-  .card-icon img { width: 46px; height: 46px; }
-  .card-icon.is-text { font-size: var(--fs-5); }
-  .card-name { font-size: var(--fs-1); }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 10px; }
+  .card { gap: 9px; min-height: 58px; padding: 9px 10px; }
+  .card-icon { width: 36px; height: 36px; font-size: 21px; border-radius: 9px; }
+  .card-icon img { width: 32px; height: 32px; }
+  .card-icon.is-text { font-size: var(--fs-3); }
+  .card-name { font-size: var(--fs-2); }
+  .card-desc { font-size: 11px; }
+  .card-probe { top: 5px; right: 6px; }
+  .card.has-probe-warn .card-meta { padding-right: 40px; }
   .group { margin-top: var(--sp-6); }
   .group-title { margin-bottom: 14px; }
   .group-text { font-size: var(--fs-4); }

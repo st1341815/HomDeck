@@ -283,7 +283,7 @@ def delete_icon(icon_id: int, request: Request):
 async def update_settings(request: Request):
     user = _guard(request, "write")
     body = await request.json()
-    allow = {"site_name", "site_icon", "theme", "accent", "lan_cidrs", "footer", "require_login"}
+    allow = {"site_name", "site_icon", "theme", "accent", "lan_cidrs", "footer", "require_login", "probe_enabled"}
     for k, v in body.items():
         if k in allow:
             val = str(v)[:500]

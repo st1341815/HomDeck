@@ -348,6 +348,57 @@
 
   tickClock();
 
+  /* ---------- 服务探活 ----------
+     首屏渲染完才发请求：探测最坏要 1.5 秒，抢在图标前面只会让页面显得更慢。
+     结果只画角标，请求失败就什么都不显示——探活是锦上添花，不能影响面板本身。
+
+     语义要清楚：这是「面板所在设备能不能连上这个地址」，不是「你当前这台手机
+     能不能连上」。所以外网域名从家里探测可能失败（NAT 回环不走），属于正常现象。 */
+
+  function paintProbe(results) {
+    document.querySelectorAll('.card[data-id]').forEach((card) => {
+      const res = results[card.dataset.id];
+      if (!res || res.state === 'skip') return;
+      const badge = card.querySelector('.card-probe');
+      if (!badge) return;
+
+      badge.hidden = false;
+      badge.dataset.state = res.state;
+      card.classList.add('has-probe');
+
+      const text = badge.querySelector('.card-probe-text');
+
+      if (res.state === 'online') {
+        if (text) text.textContent = res.latency_ms + 'ms';
+        card.classList.remove('has-probe-warn');
+        return;
+      }
+
+      const timeout = res.reason === 'timeout';
+      if (text) text.textContent = timeout ? '超时' : '不可达';
+      badge.title = timeout ? '探测超时（1.5 秒内没连上）' : '无法连接（拒绝连接或域名解析失败）';
+      card.classList.add('has-probe-warn');
+    });
+  }
+
+  function loadProbe() {
+    if (!document.querySelector('.card[data-id]')) return;
+    fetch('/api/probe', { headers: { Accept: 'application/json' } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data || !data.results) return;
+        paintProbe(data.results);
+      })
+      .catch(() => { /* 静默：探活失败不是面板的错 */ });
+  }
+
+  // 空闲时再问，避免和首屏图标抢带宽；没有 requestIdleCallback 的老浏览器给个短延迟
+  if ('requestIdleCallback' in window) {
+    requestIdleCallback(loadProbe, { timeout: 1500 });
+  } else {
+    setTimeout(loadProbe, 400);
+  }
+
   /* ---------- 启动 ---------- */
 
   applyFilter();
