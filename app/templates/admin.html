@@ -2,30 +2,113 @@
 {% block title %}管理 · {{ site_name }}{% endblock %}
 
 {% block body %}
-<header class="topbar">
-  <div class="brand">
-    <span class="brand-icon">{{ site_icon }}</span>
-    <h1 class="brand-name">{{ site_name }}</h1>
-    <span class="net-tag lan">管理</span>
-    <span class="ver-tag" title="HomDeck 版本 {{ version }}（对应镜像 tag homedeck:local）">v{{ version }}</span>
-  </div>
-  <div class="topbar-actions">
-    <a class="btn ghost" href="/">← 面板</a>
-    <button class="btn ghost" id="btn-logout" type="button">退出</button>
-  </div>
-</header>
+{# ---------- 侧边栏导航 ----------
+   桌面常驻（240 / 200，可折到 64），手机走 <dialog> 抽屉（原生 dialog 白拿焦点陷阱
+   和 Esc 关闭，不手写 body overflow 锁——那会让 iOS 复位滚动位置）。
+   导航是 button 不是 a：后台是单页无路由，点击只切 pane 显隐。
+   图标一律内联 SVG 不用 emoji——emoji 自带颜色，会破坏「单一信号色」这条原则。 #}
+{% macro nav_items() %}
+  <p class="rail-group">内容</p>
+    <button class="nav-item" data-tab="cards" type="button" aria-current="true" title="分组与卡片">
+      <svg class="nav-icon" width="18" height="18" viewBox="0 0 16 16" aria-hidden="true" focusable="false"
+           fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.2" y="2.2" width="5" height="5" rx="1"/><rect x="8.8" y="2.2" width="5" height="5" rx="1"/><rect x="2.2" y="8.8" width="5" height="5" rx="1"/><rect x="8.8" y="8.8" width="5" height="5" rx="1"/></svg>
+      <span class="nav-label">分组与卡片</span>
+      <span class="nav-badge" data-badge="cards" hidden></span>
+    </button>
+    <button class="nav-item" data-tab="icons" type="button" title="图标库">
+      <svg class="nav-icon" width="18" height="18" viewBox="0 0 16 16" aria-hidden="true" focusable="false"
+           fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.2" y="3" width="11.6" height="10" rx="1.6"/><circle cx="5.9" cy="6.6" r="1.1"/><path d="M2.6 11.6l3.1-2.6 2.5 2 2.9-2.4 2.5 2.1"/></svg>
+      <span class="nav-label">图标库</span>
+      <span class="nav-badge" data-badge="icons" hidden></span>
+    </button>
+  <p class="rail-group">数据</p>
+    <button class="nav-item" data-tab="visits" type="button" title="访问统计">
+      <svg class="nav-icon" width="18" height="18" viewBox="0 0 16 16" aria-hidden="true" focusable="false"
+           fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 13.5h11"/><path d="M4.5 13.5V8.2M8 13.5V3.6M11.5 13.5V10"/></svg>
+      <span class="nav-label">访问统计</span>
+    </button>
+    <button class="nav-item" data-tab="backup" type="button" title="备份恢复">
+      <svg class="nav-icon" width="18" height="18" viewBox="0 0 16 16" aria-hidden="true" focusable="false"
+           fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.2" y="2.6" width="11.6" height="3.6" rx="1"/><path d="M3.4 6.4v5.6a1.4 1.4 0 001.4 1.4h6.4a1.4 1.4 0 001.4-1.4V6.4"/><path d="M6.4 9.4h3.2"/></svg>
+      <span class="nav-label">备份恢复</span>
+    </button>
+  <p class="rail-group">系统</p>
+    <button class="nav-item" data-tab="settings" type="button" title="站点设置">
+      <svg class="nav-icon" width="18" height="18" viewBox="0 0 16 16" aria-hidden="true" focusable="false"
+           fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.4 5h11.2M2.4 11h11.2"/><circle cx="6" cy="5" r="1.7"/><circle cx="10" cy="11" r="1.7"/></svg>
+      <span class="nav-label">站点设置</span>
+    </button>
+    <button class="nav-item" data-tab="audit" type="button" title="操作日志">
+      <svg class="nav-icon" width="18" height="18" viewBox="0 0 16 16" aria-hidden="true" focusable="false"
+           fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.2" y="2.8" width="11.6" height="10.4" rx="1.6"/><path d="M4.8 6.4l1.4 1.4-1.4 1.4M8 9.4h3"/></svg>
+      <span class="nav-label">操作日志</span>
+    </button>
+{% endmacro %}
 
-<nav class="tabs" id="tabs">
-  <button class="tab active" data-tab="cards" type="button">分组与卡片</button>
-  <button class="tab" data-tab="settings" type="button">站点设置</button>
-  <button class="tab" data-tab="icons" type="button">图标库</button>
-  <button class="tab" data-tab="visits" type="button">访问统计</button>
-  <button class="tab" data-tab="backup" type="button">备份恢复</button>
-  <button class="tab" data-tab="audit" type="button">操作日志</button>
-</nav>
+<aside class="rail" id="rail" aria-label="管理导航">
+  <div class="rail-brand">
+    <span class="rail-mark" aria-hidden="true">{{ site_icon }}</span>
+    <span class="rail-name">{{ site_name }}</span>
+    <button class="rail-toggle" id="rail-toggle" type="button"
+            aria-label="折叠侧边栏" aria-expanded="true" title="折叠侧边栏">
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false"
+           fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8.6 4.4L5 8l3.6 3.6"/><path d="M12 4.4L8.4 8l3.6 3.6" opacity=".4"/>
+      </svg>
+    </button>
+  </div>
+  <nav class="rail-nav">
+{{ nav_items() }}  </nav>
+  <div class="rail-foot">
+    <a class="nav-item nav-item--foot" href="/" title="返回面板">
+      <svg class="nav-icon" width="18" height="18" viewBox="0 0 16 16" aria-hidden="true" focusable="false"
+           fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3L3 8l4 5"/><path d="M3 8h10"/></svg>
+      <span class="nav-label">面板</span>
+    </a>
+    <button class="nav-item nav-item--foot" id="btn-logout" type="button" title="退出登录">
+      <svg class="nav-icon" width="18" height="18" viewBox="0 0 16 16" aria-hidden="true" focusable="false"
+           fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3H4.4A1.4 1.4 0 003 4.4v7.2A1.4 1.4 0 004.4 13H6"/><path d="M10 10.6L12.6 8 10 5.4"/><path d="M12.6 8H6.2"/></svg>
+      <span class="nav-label">退出</span>
+    </button>
+    <p class="rail-ver" title="HomDeck {{ version }}">v{{ version }}</p>
+  </div>
+</aside>
 
-<main class="wrap admin">
+{# 手机抽屉：和侧边栏同一套导航，宽度 min(280px, 86vw) #}
+<dialog class="drawer" id="drawer" aria-label="管理导航">
+  <div class="rail-brand">
+    <span class="rail-mark" aria-hidden="true">{{ site_icon }}</span>
+    <span class="rail-name">{{ site_name }}</span>
+    <button class="rail-toggle" id="drawer-close" type="button" aria-label="关闭导航" title="关闭">
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false"
+           fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+    </button>
+  </div>
+  <nav class="rail-nav">
+{{ nav_items() }}  </nav>
+  <div class="rail-foot">
+    <a class="nav-item nav-item--foot" href="/" title="返回面板">
+      <svg class="nav-icon" width="18" height="18" viewBox="0 0 16 16" aria-hidden="true" focusable="false"
+           fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3L3 8l4 5"/><path d="M3 8h10"/></svg>
+      <span class="nav-label">面板</span>
+    </a>
+    <button class="nav-item nav-item--foot" id="btn-logout-2" type="button" title="退出登录">
+      <svg class="nav-icon" width="18" height="18" viewBox="0 0 16 16" aria-hidden="true" focusable="false"
+           fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3H4.4A1.4 1.4 0 003 4.4v7.2A1.4 1.4 0 004.4 13H6"/><path d="M10 10.6L12.6 8 10 5.4"/><path d="M12.6 8H6.2"/></svg>
+      <span class="nav-label">退出</span>
+    </button>
+  </div>
+</dialog>
+
+<div class="content">
+<main class="admin-wrap">
   <section class="pane active" id="pane-cards">
+    <div class="pane-head">
+      <h1 class="pane-title">分组与卡片</h1>
+      <div class="pane-actions">
+        <button class="btn mini primary" id="btn-add-item" type="button">+ 新增卡片</button>
+      </div>
+    </div>
     <div class="pane-grid">
       <aside class="side">
         <div class="side-head">
@@ -38,7 +121,6 @@
       <div class="main-col">
         <div class="side-head">
           <h2 id="items-title">卡片</h2>
-          <button class="btn mini primary" id="btn-add-item" type="button">+ 新增卡片</button>
         </div>
         <div id="item-list" class="item-list"></div>
       </div>
@@ -46,6 +128,9 @@
   </section>
 
   <section class="pane" id="pane-settings">
+    <div class="pane-head">
+      <h1 class="pane-title">站点设置</h1>
+    </div>
     <form id="settings-form" class="form-grid">
       <label class="field"><span>站点名称</span><input name="site_name" type="text" maxlength="40"></label>
       <label class="field"><span>站点图标（emoji 或 /i/xxx.webp）</span><input name="site_icon" type="text" maxlength="120"></label>
@@ -109,17 +194,22 @@
   </section>
 
   <section class="pane" id="pane-icons">
-    <div class="side-head">
-      <h2>图标库</h2>
-      <label class="btn mini primary upload">
-        上传图标<input type="file" id="icon-file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
-      </label>
+    <div class="pane-head">
+      <h1 class="pane-title">图标库</h1>
+      <div class="pane-actions">
+        <label class="btn mini primary upload">
+          上传图标<input type="file" id="icon-file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+        </label>
+      </div>
     </div>
     <p class="hint">单张 ≤ 512 KB，自动转 512px WebP，内容相同的图只存一份。点名字可改名；按使用次数排序，用得少的在后面。</p>
     <div class="icon-grid" id="icon-grid"></div>
   </section>
 
   <section class="pane" id="pane-backup">
+    <div class="pane-head">
+      <h1 class="pane-title">备份恢复</h1>
+    </div>
     {# 备份页所有卡片统一用 wide：整页等宽，不再出现窄卡夹宽卡 #}
     <div class="card-box wide">
       <h2>导出备份</h2>
@@ -195,25 +285,31 @@
     <div class="card-box wide">
       <h3>远端备份</h3>
       <p class="hint" id="s3-files-hint">读取中…</p>
-      <table class="tbl" id="s3-files">
+      <div class="tbl-scroll">
+        <table class="tbl" id="s3-files">
         <thead><tr><th>文件</th><th class="num">大小</th><th>时间</th><th>操作</th></tr></thead>
         <tbody></tbody>
       </table>
+      </div>
     </div>
 
     <div class="card-box wide">
       <h3>备份记录</h3>
-      <table class="tbl" id="backup-log">
+      <div class="tbl-scroll">
+        <table class="tbl" id="backup-log">
         <thead><tr><th>时间</th><th>动作</th><th>对象</th><th>结果</th><th>说明</th></tr></thead>
         <tbody></tbody>
       </table>
+      </div>
     </div>
   </section>
 
   <section class="pane" id="pane-visits">
-    <div class="side-head">
-      <h2>访问统计</h2>
-      <span class="dim" id="visit-range-hint"></span>
+    <div class="pane-head">
+      <h1 class="pane-title">访问统计</h1>
+      <div class="pane-actions">
+        <span class="dim" id="visit-range-hint"></span>
+      </div>
     </div>
     <div class="kpi-row" id="visit-kpis"></div>
 
@@ -225,29 +321,42 @@
     <div class="card-box wide">
       <h3>卡片排行</h3>
       <p class="hint">按区间内打开次数排序；<b>0 次</b>的卡片排在后面——这是清理面板的直接线索。</p>
-      <table class="tbl" id="visit-rank">
+      <div class="tbl-scroll">
+        <table class="tbl" id="visit-rank">
         <thead><tr><th>#</th><th>卡片</th><th>分组</th><th class="num">打开</th><th>最近一次</th></tr></thead>
         <tbody></tbody>
       </table>
+      </div>
     </div>
 
     <div class="card-box wide">
       <h3>最近打开</h3>
-      <table class="tbl" id="visit-log">
+      <div class="tbl-scroll">
+        <table class="tbl" id="visit-log">
         <thead><tr><th>时间</th><th>卡片</th><th>网络</th><th>访客指纹</th><th>设备</th></tr></thead>
         <tbody></tbody>
       </table>
+      </div>
     </div>
   </section>
 
   <section class="pane" id="pane-audit">
-    <div class="side-head"><h2>最近 200 条操作</h2><button class="btn mini" id="btn-audit-refresh" type="button">刷新</button></div>
-    <table class="tbl" id="audit-table">
+    <div class="pane-head">
+      <h1 class="pane-title">操作日志</h1>
+      <div class="pane-actions">
+        <span class="dim">最近 200 条</span>
+        <button class="btn mini" id="btn-audit-refresh" type="button">刷新</button>
+      </div>
+    </div>
+    <div class="tbl-scroll">
+        <table class="tbl" id="audit-table">
       <thead><tr><th>时间</th><th>用户</th><th>动作</th><th>对象</th><th>IP</th></tr></thead>
       <tbody></tbody>
     </table>
+      </div>
   </section>
 </main>
+</div>{# /.content #}
 
 <dialog id="dlg" class="dlg">
   <form id="dlg-form" method="dialog">

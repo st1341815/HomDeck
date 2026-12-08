@@ -56,13 +56,13 @@
   --t-base: 220ms;
 }
 
-/* ---------- 2. Token：语义层（深色为默认） ---------- */
+/* ---------- 2. Token：语义层（深色为默认） ----------
+   注意：:root 必须带上整套深色变量。v0.14.4 往这里插 color-scheme 时把
+   `:root, body[data-theme="auto"] {` 的变量块挤掉了，结果 auto + 系统深色
+   时 --bg / --surface 全是空值，整页透明。变量块和 color-scheme 必须分开写。 */
 :root,
-/* auto 交给浏览器按系统偏好决定弹层深浅（light dark 是双值，Chrome 认） */
-body[data-theme="auto"] { color-scheme: light dark; }
-
+body[data-theme="auto"],
 body[data-theme="dark"] {
-  color-scheme: dark;
   --bg: var(--ink-950);
   --surface: var(--ink-850);
   --surface-2: var(--ink-800);
@@ -106,6 +106,10 @@ body[data-theme="dark"] {
   --title-shadow: 0 1px 6px rgba(0, 0, 0, .6);
   --hero-dim: rgba(238, 242, 246, .62);
 }
+
+/* 原生控件（select 弹层、滚动条）的深浅：auto 用双值交给浏览器判断 */
+body[data-theme="auto"] { color-scheme: light dark; }
+body[data-theme="dark"] { color-scheme: dark; }
 
 @media (prefers-color-scheme: light) {
   body[data-theme="auto"] {
@@ -1120,10 +1124,13 @@ body[data-theme="light"] .stage {
 .field { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
 
 .field > span {
-  font: 500 var(--fs-2)/1 var(--mono);
+  font: 500 var(--fs-2)/1.4 var(--mono);
   letter-spacing: .06em;
   color: var(--fg-faint);
-  white-space: nowrap;
+  /* 这里不能 nowrap：「内网网段（逗号分隔，命中即用内网地址）」这类标签在
+     1024px 的两列表单里会撑到 434px，直接把表单顶出视口。表单标签折行无害，
+     nowrap 留给按钮和表格单元格。 */
+  overflow-wrap: anywhere;
 }
 
 .field input,
@@ -1236,6 +1243,10 @@ body[data-theme="light"] .stage {
 }
 .group-list li .gname {
   flex: 1;
+  /* min-width:0 是必须的：flex 项默认 min-width:auto，取的是内容宽而不是
+     可用宽，nowrap + ellipsis 就全失效——手机单列时会把整行顶到 392px，
+     撑出 35px 横向滚动。 */
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1482,7 +1493,12 @@ body[data-theme="light"] .stage {
 
 /* 勾选项要和输入框并排，不能沿用 .field 的竖排 */
 .field.check { flex-direction: row; align-items: center; gap: var(--sp-2); }
-.field.check > span { white-space: nowrap; font: 400 var(--fs-3)/1 inherit; color: var(--fg); }
+/* 不 nowrap：「路径风格寻址（MinIO / 自建服务 / 任何 IP 地址都必须勾选）」
+   这一条在 1024px 的两列表单里要 434px，勾选框被顶到视口外。
+   折行后把勾选框对齐到首行，不要垂直居中飘在中间。 */
+.field.check > span { font: 400 var(--fs-3)/1.5 inherit; color: var(--fg); overflow-wrap: anywhere; }
+.field.check { align-items: flex-start; }
+.field.check input[type="checkbox"] { margin-top: 2px; }
 .field.check input[type="checkbox"] {
   width: 16px;
   height: 16px;
@@ -1639,6 +1655,16 @@ body[data-theme="light"] .stage {
 .icon-cell .used.unused { opacity: .45; }
 .icon-cell .ops { display: flex; gap: 4px; }
 
+/* 表格本身是 nowrap 的，窄屏一定比视口宽。让容器吃横向滚动，
+   而不是让 <table> 把整个 .pane 撑宽——后者会连带 page-head 一起偏。
+   overscroll-behavior-x: contain 防止滚到头还继续带动外层页面。 */
+.tbl-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.tbl-scroll > .tbl { min-width: 100%; }
+
 .tbl { width: 100%; border-collapse: collapse; font-size: var(--fs-2); }
 .tbl th,
 .tbl td {
@@ -1768,3 +1794,409 @@ body[data-theme="light"] .stage {
   }
   .card { animation: none; }
 }
+
+/* ==========================================================================
+   11. 管理台 · 侧边栏骨架
+   --------------------------------------------------------------------------
+   骨架：左 fixed 侧边栏（品牌 64 / 导航 / 底部操作）+ 右内容区独立滚动。
+   宽度只有 --rail-w 一个真值，aside 的 width 和 content 的 margin-left 都读它
+   —— 各写一次是折叠动画最经典的走样方式（一边动一边不动）。
+
+   原则照旧：侧边栏、导航项、分组 chip 三处只允许 background / border-radius /
+   1px hairline，非 inset 的 box-shadow 一律 none。层次靠明度差，不靠阴影。
+   ========================================================================== */
+:root {
+  --rail-w-exp: 240px;
+  --rail-w-collapsed: 64px;
+  --rail-w: var(--rail-w-exp);
+  --rail-item-h: 40px;
+  --pane-head-h: 56px;
+  --content-max: 1240px;
+  --gutter: 32px;
+}
+:root[data-rail="collapsed"] { --rail-w: var(--rail-w-collapsed); }
+
+@media (max-width: 1279px) {
+  :root { --rail-w-exp: 200px; }
+  :root { --gutter: 24px; }
+}
+@media (max-width: 767px) {
+  /* 手机端侧边栏整体让位给抽屉；[data-rail] 放在最后，避免被折叠值盖住 */
+  :root, :root[data-rail] { --rail-w: 0px; --gutter: 16px; }
+}
+
+.rail {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: var(--rail-w);
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);          /* 比页面底亮一档，这条不变量成立就不用阴影划界 */
+  border-right: 1px solid var(--line);
+  z-index: 30;
+  overflow: hidden;
+  transition: width var(--t-base) var(--ease);
+}
+
+.rail-brand {
+  flex: 0 0 auto;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-3);
+  border-bottom: 1px solid var(--line-soft);
+}
+.rail-mark { flex: none; font-size: 20px; line-height: 1; }
+.rail-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--fs-3);
+  font-weight: 600;
+  color: var(--fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rail-toggle {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--r-1);
+  background: transparent;
+  color: var(--fg-faint);
+  cursor: pointer;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.rail-toggle:hover { background: var(--surface-2); color: var(--fg); }
+.rail-toggle:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+
+.rail-nav {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: var(--sp-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+/* 小标题：等宽 12px，制造「设备感」；折叠后退化成 1px 分隔线 */
+.rail-group {
+  height: 24px;
+  margin: var(--sp-5) 0 0;
+  padding: 0 var(--sp-3);
+  display: flex;
+  align-items: center;
+  font: 500 var(--fs-1)/1 var(--mono);
+  letter-spacing: .06em;
+  color: var(--fg-faint);
+  white-space: nowrap;
+}
+.rail-group:first-child { margin-top: var(--sp-1); }
+
+.nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: var(--rail-item-h);
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--r-1);
+  background: transparent;
+  color: var(--fg-faint);
+  font: 500 var(--fs-3)/1.2 inherit;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.nav-item:hover { background: var(--surface-2); color: var(--fg); }
+.nav-item:focus-visible { outline: 2px solid var(--ring); outline-offset: -1px; }
+
+/* 选中态 = 3px 左条 + 淡 accent 底。
+   浅色主题这里刻意用 --fg 而不是 accent 当文字色：#4b9e5f 在 #f2f5f8 上只有
+   ≈3.1:1，达不到正文 4.5:1，accent 只上海条和图标（非文本，3:1 够）。 */
+.nav-item[aria-current="true"] {
+  background: rgba(75, 158, 95, .14);   /* 老浏览器不支持 color-mix 时的兜底 */
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--fg);
+  font-weight: 600;
+}
+.nav-item[aria-current="true"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 18px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+}
+.nav-item[aria-current="true"] .nav-icon { color: var(--accent); }
+
+.nav-icon { flex: 0 0 18px; width: 18px; height: 18px; color: inherit; }
+/* 中文别加 ellipsis（省略号很丑），靠徽标收缩让位 */
+.nav-label { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+
+.nav-badge {
+  flex: none;
+  margin-left: auto;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 6px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  color: var(--fg-dim);
+  font: 500 var(--fs-1)/1 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.rail-foot {
+  flex: 0 0 auto;
+  padding: var(--sp-2);
+  border-top: 1px solid var(--line-soft);
+}
+.nav-item--foot { color: var(--fg-faint); }
+.rail-ver {
+  margin: var(--sp-2) 0 0;
+  padding: 0 var(--sp-3);
+  font: 400 11px/1 var(--mono);
+  color: var(--fg-faint);
+  white-space: nowrap;
+}
+
+/* 折叠态：图标不缩放（缩放会重绘发虚），只藏文字，徽标退成小圆点 */
+:root[data-rail="collapsed"] .rail-mark,
+:root[data-rail="collapsed"] .rail-name,
+:root[data-rail="collapsed"] .nav-label,
+:root[data-rail="collapsed"] .rail-ver { display: none; }
+:root[data-rail="collapsed"] .rail-brand { justify-content: center; padding: 0; }
+:root[data-rail="collapsed"] .rail-toggle svg { transform: rotate(180deg); }
+:root[data-rail="collapsed"] .nav-item { justify-content: center; padding: 0; gap: 0; }
+:root[data-rail="collapsed"] .nav-item[aria-current="true"]::before { height: 24px; }
+:root[data-rail="collapsed"] .rail-group {
+  height: 1px;
+  margin: var(--sp-3) var(--sp-2);
+  padding: 0;
+  font-size: 0;
+  background: var(--line-soft);
+  overflow: hidden;
+}
+:root[data-rail="collapsed"] .nav-badge {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  min-width: 6px;
+  width: 6px;
+  height: 6px;
+  padding: 0;
+  font-size: 0;
+  background: var(--fg-faint);
+}
+
+/* ---------- 内容区 ---------- */
+.content {
+  margin-left: var(--rail-w);
+  min-height: 100dvh;
+  transition: margin-left var(--t-base) var(--ease);
+}
+.admin-wrap {
+  max-width: calc(var(--content-max) + var(--gutter) * 2);
+  margin: 0 auto;
+  padding: 0 var(--gutter) var(--sp-7);
+}
+
+/* 每页一条 56px sticky 页头：原来那条横排 tab 栏删掉，标题下放到页内，
+   省下的垂直空间全给最长的「备份恢复」页 */
+.pane-head {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  height: var(--pane-head-h);
+  margin-bottom: var(--sp-4);
+  padding: 0 var(--sp-1);
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+}
+.pane-title {
+  margin: 0;
+  font: 600 var(--fs-5)/1.2 inherit;
+  color: var(--fg);
+  white-space: nowrap;
+}
+.pane-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex: none;
+}
+
+.pane-burger { display: none; }
+
+.pane { display: none; }
+.pane.active { display: block; }
+/* display:none → block 不产生 transition，只能用 animation */
+.pane.active { animation: pane-in var(--t-base) var(--ease) both; }
+@keyframes pane-in { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) {
+  .pane.active { animation: none; }
+  .rail, .content { transition: none; }
+}
+
+/* ---------- 手机抽屉 ---------- */
+.drawer {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: min(280px, 86vw);
+  max-width: none;
+  max-height: none;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-right: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--fg);
+  display: none;
+  flex-direction: column;
+  overflow: hidden;
+}
+.drawer[open] { display: flex; }
+.drawer::backdrop { background: rgba(11, 13, 16, .56); }
+.drawer .rail-nav { padding-bottom: var(--sp-3); }
+.drawer .rail-foot { padding-bottom: max(var(--sp-2), env(safe-area-inset-bottom)); }
+
+@media (max-width: 767px) {
+  .rail { display: none; }
+  .pane-head {
+    height: 48px;
+    gap: var(--sp-2);
+    margin-inline: calc(var(--gutter) * -1);
+    padding-inline: var(--gutter);
+  }
+  .pane-title { font-size: var(--fs-4); }
+  .pane-burger {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    margin-left: -6px;
+    border: 0;
+    border-radius: var(--r-1);
+    background: transparent;
+    color: var(--fg);
+    cursor: pointer;
+  }
+  .pane-burger:hover { background: var(--surface-2); }
+  .nav-item { min-height: 44px; }   /* 触屏加大命中区 */
+}
+
+/* ---------- 分组列表：降级为「凹陷窄列」 ----------
+   全局侧边栏和分组列表都是竖向选择列表，同屏并排 = 同一句视觉语法说两遍。
+   这里保留竖列（改横向 chip 要重写整段拖拽逻辑），但换一套语法：
+   比 rail 窄一号（176 vs 240）、凹陷底、无圆角容器、行高 32、无图标、
+   选中只用一个 6% accent 填充块 —— 绝不复制导航的「左条 + 填充」双件套。 */
+.pane-grid {
+  /* 208 而不是 176：分组行里塞着 ⠿ + emoji + 名字 + 计数 + 4 个操作按钮，
+     176px 实测每行都溢出（CDP 量 scrollWidth > clientWidth）。208 仍明显窄于
+     rail 的 240，「小一号」的语义没丢，同时名字能放下 4~5 个汉字。 */
+  grid-template-columns: 208px 1fr;
+  gap: var(--sp-5);
+}
+.side {
+  background: var(--bg);
+  border: 0;
+  border-radius: 0;
+  padding: var(--sp-2);
+}
+.side-head h2 { color: var(--fg-faint); }
+.group-list li {
+  padding: 6px var(--sp-2);
+  min-height: 32px;
+  font-size: var(--fs-2);
+  border: 0;
+}
+.group-list li[aria-current="true"],
+.group-list li.active,
+.group-list li.is-active {
+  background: rgba(75, 158, 95, .06);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+
+/* 操作按钮改成悬停浮层：4 个 32px 按钮常驻要 140px，窄列里等于把名字挤没。
+   浮层只盖右侧，focus-within 也触发——键盘 Tab 到按钮时照样显形，
+   不会退回「只有鼠标够得到」的老问题。 */
+.group-list li { position: relative; }
+.group-list li .gops {
+  position: absolute;
+  right: var(--sp-1);
+  top: 50%;
+  transform: translateY(-50%);
+  padding-left: var(--sp-2);
+  border-radius: var(--r-1);
+  background: linear-gradient(90deg, transparent, var(--bg) 10px);
+  opacity: 0;
+  pointer-events: none;
+}
+.group-list li:hover .gops,
+.group-list li:focus-within .gops {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* 触摸设备没有 hover，浮层等于把「改名/删除/排序」彻底藏起来。
+   这里改回常驻，按钮缩到 28px 让 358px 的行还能放下 8 个汉字的名字。 */
+@media (hover: none) {
+  .group-list li .gops {
+    position: static;
+    transform: none;
+    opacity: 1;
+    pointer-events: auto;
+    padding-left: 0;
+    background: none;
+    gap: 2px;
+  }
+  .group-list li .gops .icon-btn { width: 28px; height: 28px; }
+}
+
+@media (max-width: 900px) {
+  .pane-grid { grid-template-columns: 1fr; gap: var(--sp-4); }
+  .side { border-radius: var(--r-1); }
+}
+
+/* 手机：标题栏放不下「最近 7 天 · 共 123 次」这种 hint 时，
+   让它整行落到标题下面，而不是把 56px 的固定高度撑破。 */
+@media (max-width: 760px) {
+  .pane-head {
+    height: auto;
+    min-height: var(--pane-head-h);
+    flex-wrap: wrap;
+    padding-block: var(--sp-2);
+  }
+  .pane-actions { margin-left: 0; width: 100%; min-width: 0; }
+  .pane-actions .dim { white-space: normal; }
+}
+
+/* grid 项的 min-width 默认 auto，内容一 nowrap 就把轨道顶宽。
+   兜底在这里压一次，省得每个子容器各写一遍。 */
+.pane-grid > * { min-width: 0; }
+

@@ -60,6 +60,7 @@
     renderBackground();
     fillSettings();
     renderAudit(data.audit);
+    syncBadges();
   }
 
   /* ---------- 分组 ---------- */
@@ -1194,25 +1195,99 @@
 
   /* ---------- 退出 ---------- */
 
-  document.getElementById('btn-logout').addEventListener('click', async () => {
+  async function doLogout() {
     try { await api('POST', '/api/auth/logout'); } catch (e) { /* ignore */ }
     location.href = '/';
+  }
+  // 侧边栏和手机抽屉各有一个退出入口，同一个动作
+  ['btn-logout', 'btn-logout-2'].forEach((id) => {
+    const b = document.getElementById(id);
+    if (b) b.addEventListener('click', doLogout);
   });
 
-  /* ---------- Tab ---------- */
+  /* ---------- 侧边栏导航 ----------
+     侧边栏和手机抽屉是同一套按钮（模板用 macro 生成两份），所以统一按
+     .nav-item[data-tab] 绑定，不做 id 特判。 */
 
-  document.getElementById('tabs').addEventListener('click', (e) => {
-    const btn = e.target.closest('.tab');
-    if (!btn) return;
-    document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t === btn));
+  const drawer = document.getElementById('drawer');
+
+  function showPane(tab) {
     document.querySelectorAll('.pane').forEach((p) => {
-      p.classList.toggle('active', p.id === 'pane-' + btn.dataset.tab);
+      p.classList.toggle('active', p.id === 'pane-' + tab);
+    });
+    document.querySelectorAll('.nav-item[data-tab]').forEach((b) => {
+      // aria-current 同时承担「选中态样式」和「屏幕阅读器当前位置」，不用两套标记
+      if (b.dataset.tab === tab) b.setAttribute('aria-current', 'true');
+      else b.removeAttribute('aria-current');
     });
     // 统计每次进来都重算——数字会变，缓存没意义
-    if (btn.dataset.tab === 'visits') loadVisits();
+    if (tab === 'visits') loadVisits();
     // 备份页同理：远端列表与流水都要现读
-    if (btn.dataset.tab === 'backup') loadS3();
+    if (tab === 'backup') loadS3();
+    if (drawer && drawer.open) drawer.close();   // 手机上选完就收起
+  }
+
+  document.querySelectorAll('.rail-nav').forEach((nav) => {
+    nav.addEventListener('click', (e) => {
+      const btn = e.target.closest('.nav-item[data-tab]');
+      if (btn) showPane(btn.dataset.tab);
+    });
   });
+
+  /* 折叠：宽度由 --rail-w 一个变量驱动，这里只负责切换根节点上的标记 */
+  const RAIL_KEY = 'homedeck.rail';
+  const railToggle = document.getElementById('rail-toggle');
+  function applyRail(mode) {
+    if (mode === 'collapsed') document.documentElement.dataset.rail = 'collapsed';
+    else delete document.documentElement.dataset.rail;
+    if (railToggle) railToggle.setAttribute('aria-expanded', String(mode !== 'collapsed'));
+  }
+  if (railToggle) {
+    let savedRail = '';
+    try { savedRail = localStorage.getItem(RAIL_KEY) || ''; } catch (e) { savedRail = ''; }
+    applyRail(savedRail === 'collapsed' ? 'collapsed' : 'expanded');
+    railToggle.addEventListener('click', () => {
+      const collapsed = document.documentElement.dataset.rail === 'collapsed';
+      const next = collapsed ? 'expanded' : 'collapsed';
+      applyRail(next);
+      try { localStorage.setItem(RAIL_KEY, next); } catch (e) { /* 隐私模式忽略 */ }
+    });
+  }
+
+  /* 手机抽屉：原生 <dialog> 白拿焦点陷阱、Esc 关闭和滚动锁，
+     手写 body overflow 反而会让 iOS 关闭后跳回页顶。 */
+  if (drawer) {
+    document.querySelectorAll('.pane-head').forEach((head) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'pane-burger';
+      btn.setAttribute('aria-label', '打开导航');
+      btn.innerHTML = '<svg width="18" height="18" viewBox="0 0 16 16" fill="none" '
+        + 'stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">'
+        + '<path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg>';
+      btn.addEventListener('click', () => drawer.showModal());
+      head.insertBefore(btn, head.firstChild);
+    });
+    const closeBtn = document.getElementById('drawer-close');
+    if (closeBtn) closeBtn.addEventListener('click', () => drawer.close());
+    // 点遮罩关闭：事件目标就是 dialog 自身时，说明点在 backdrop 上
+    drawer.addEventListener('click', (e) => { if (e.target === drawer) drawer.close(); });
+  }
+
+  /* 徽标：卡片数 / 图标数。只给这两项——统计和日志的数字没有决策价值。
+     增删后必须同步，否则侧边栏会长期显示过期数字，比样式错位更像 bug。 */
+  function syncBadges() {
+    const put = (name, n) => {
+      document.querySelectorAll('.nav-badge[data-badge="' + name + '"]').forEach((b) => {
+        if (!n) { b.hidden = true; b.textContent = ''; b.removeAttribute('aria-label'); return; }
+        b.hidden = false;
+        b.textContent = n > 999 ? '999+' : String(n);
+        b.setAttribute('aria-label', n + ' 项');
+      });
+    };
+    put('cards', (state.items || []).length);
+    put('icons', (state.icons || []).length);
+  }
 
   load().catch((ex) => {
     console.error(ex);
