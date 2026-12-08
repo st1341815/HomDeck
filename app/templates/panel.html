@@ -32,6 +32,15 @@
 
   <main class="wrap" id="panel">
 
+    {# 首页时钟：样式照 Atlas（JetBrains Mono，HH:MM:SS + MM-DD TUE）。服务端只出骨架，
+       数字由 panel.js 填；没跑 JS 时显示占位符而不是空的。 #}
+    <time class="clock" id="hero-clock">
+      <span class="clock__time">
+        <span class="clock__value" data-part="hour">--</span><span class="clock__colon">:</span><span class="clock__value" data-part="minute">--</span><span class="clock__colon">:</span><span class="clock__value" data-part="second">--</span>
+      </span>
+      <span class="clock__date" data-part="date">&nbsp;</span>
+    </time>
+
     <div class="toolbar">
       <div class="search-box">
         <div class="engine-wrap">

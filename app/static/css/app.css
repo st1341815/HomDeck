@@ -621,6 +621,59 @@ body[data-theme="light"] .stage {
   padding: 22px 24px var(--sp-7);
 }
 
+/* ---------- 首页时钟（照 Atlas 截图：JetBrains Mono 700，居中） ----------
+
+   两个数字的字重不同：时间用 Bold、日期用 Regular，冒号压到 45% 透明——
+   这是截图里「冒号比数字浅一档」的来源。三行都用 tabular-nums，秒数跳动时整行不抽动。 */
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/static/fonts/jetbrains-mono-regular.woff2") format("woff2");
+  font-display: swap;
+  font-weight: 400;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/static/fonts/jetbrains-mono-bold.woff2") format("woff2");
+  font-display: swap;
+  font-weight: 700;
+}
+
+.clock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin: 40px 0 34px;
+  color: var(--key-title);
+  text-shadow: var(--title-shadow);
+  user-select: none;
+  font-family: "JetBrains Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.clock__time {
+  display: flex;
+  align-items: baseline;
+  font-size: clamp(44px, 6.4vw, 68px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -.02em;
+  white-space: nowrap;
+}
+
+.clock__colon { opacity: .45; }
+
+.clock__date {
+  font-size: clamp(15px, 1.8vw, 20px);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: .12em;
+  opacity: .62;
+  white-space: nowrap;
+}
+
 .toolbar { margin-bottom: 22px; }
 
 /* --- 搜索：一条窄工具栏，不再占满整屏（Atlas 把搜索做成卡片，这里保留常驻输入框） --- */
@@ -1648,6 +1701,7 @@ body[data-theme="light"] .stage {
   .phbar { padding-left: var(--sp-3); padding-right: var(--sp-3); gap: var(--sp-2); }
   .phbar-name { font-size: var(--fs-3); }
   .phbar-clock { display: none; }
+  .clock { margin: 26px 0 22px; gap: 8px; }
   .search-box { max-width: none; }
   .search { height: 42px; padding: 0 78px 0 12px; font-size: var(--fs-3); }
   .engine-wrap { left: 4px; top: 5px; }

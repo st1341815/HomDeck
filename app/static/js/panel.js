@@ -325,20 +325,49 @@
     if (card) trackOpen(card);
   });
 
-  /* ---------- 头部时钟（参考 Sun-Panel 的首页时钟） ---------- */
+  /* ---------- 时钟：顶栏一行 + 首页居中大字 ----------
+     两个时钟共用一个定时器，各自只在自己存在时才写 DOM。 */
+
+  const heroEl = document.getElementById('hero-clock');
+  const heroParts = heroEl
+    ? {
+        hour: heroEl.querySelector('[data-part="hour"]'),
+        minute: heroEl.querySelector('[data-part="minute"]'),
+        second: heroEl.querySelector('[data-part="second"]'),
+        date: heroEl.querySelector('[data-part="date"]'),
+      }
+    : null;
+  const WEEKDAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 
   let clockTimer = 0;
 
+  // 写之前先比一次：数字钟每秒要写 4 个格子，值没变就不碰 DOM
+  function put(node, value) {
+    if (node && node.textContent !== value) node.textContent = value;
+  }
+
   function tickClock() {
-    if (!clockEl) return;
     const now = new Date();
     const pad = (n) => String(n).padStart(2, '0');
-    const next = pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
-    if (clockEl.textContent !== next) clockEl.textContent = next;
-    clockEl.dateTime = now.toISOString();
-    clockEl.title = now.toLocaleDateString('zh-CN', {
-      year: 'numeric', month: 'long', day: 'numeric', weekday: 'long'
-    });
+
+    if (clockEl) {
+      const next = pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
+      if (clockEl.textContent !== next) clockEl.textContent = next;
+      clockEl.dateTime = now.toISOString();
+      clockEl.title = now.toLocaleDateString('zh-CN', {
+        year: 'numeric', month: 'long', day: 'numeric', weekday: 'long'
+      });
+    }
+
+    if (heroParts) {
+      put(heroParts.hour, pad(now.getHours()));
+      put(heroParts.minute, pad(now.getMinutes()));
+      put(heroParts.second, pad(now.getSeconds()));
+      // 日期用 ASCII（MM-DD TUE）：JetBrains Mono 没有中文字形，配中文会掉进 fallback 字体
+      put(heroParts.date, pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + ' ' + WEEKDAYS[now.getDay()]);
+      heroEl.dateTime = now.toISOString();
+      heroEl.setAttribute('aria-label', now.toLocaleString('zh-CN'));
+    }
     // 对齐到下一个整秒再跑，而不是死等 1000ms：固定间隔会累积漂移，
     // 表现为偶尔跳一秒或同一秒停两拍。用余数反算延迟，秒数永远踩在整秒边界
     // （标签页在后台被节流后恢复也能立刻对上当前秒）。
