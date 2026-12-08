@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from .. import db, security
 from ..rendering import render
 from ..services import backup as backup_svc
+from ..services import clock as clock_svc
 from ..services import favicon as favicon_svc
 from ..services import uploads as upload_svc
 from ..services import visits
@@ -45,7 +46,13 @@ def admin_page(request: Request):
 def overview(request: Request):
     security.require_admin(request)
     groups = [dict(r) for r in db.all_rows("SELECT * FROM grp ORDER BY sort, id")]
-    items = [dict(r) for r in db.all_rows("SELECT * FROM item ORDER BY sort, id")]
+    items = []
+    for r in db.all_rows("SELECT * FROM item ORDER BY sort, id"):
+        it = dict(r)
+        # config 在库里是 JSON 文本，管理台直接当对象用；顺便过一遍规范化，
+        # 坏数据（手工改库改歪的）在进前端之前就被夹回合法值
+        it["config"] = clock_svc.parse(it.get("config"))
+        items.append(it)
     return {
         "groups": groups,
         "items": items,
@@ -135,17 +142,25 @@ async def create_item(request: Request):
         "SELECT COALESCE(MAX(sort), 0) FROM item WHERE group_id=?", (group_id,)
     ) or 0) + 10
     now = db.utcnow()
+    kind = b.get("kind") if b.get("kind") in ("link", "clock") else "link"
+    config = clock_svc.dump(b.get("config")) if kind == "clock" else "{}"
+    # 时钟卡没有地址：前端隐藏的输入框照样会进 FormData，不清掉的话
+    # 探活会白跑一次、卡片列表里也会显示一个点不开的地址
+    url_lan = "" if kind == "clock" else (b.get("url_lan") or "").strip()[:500]
+    url_wan = "" if kind == "clock" else (b.get("url_wan") or "").strip()[:500]
     cur = db.run(
         "INSERT INTO item(group_id, name, url_lan, url_wan, icon, description, target,"
-        " sort, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+        " kind, config, sort, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
         (
             group_id,
             name,
-            (b.get("url_lan") or "").strip()[:500],
-            (b.get("url_wan") or "").strip()[:500],
+            url_lan,
+            url_wan,
             (b.get("icon") or "").strip()[:200],
             (b.get("description") or "").strip()[:200],
             b.get("target") if b.get("target") in ("_blank", "_self") else "_blank",
+            kind,
+            config,
             nxt,
             now,
             now,
@@ -162,16 +177,26 @@ async def update_item(item_id: int, request: Request):
     if not row:
         return JSONResponse({"error": "卡片不存在"}, status_code=404)
     b = await request.json()
+    kind = b.get("kind") if b.get("kind") in ("link", "clock") else row["kind"]
+    # config 只在时钟卡上生效；切回链接卡时顺手清空，免得残留参数下次又冒出来
+    if kind == "clock":
+        config = clock_svc.dump(b["config"]) if "config" in b else row["config"]
+    else:
+        config = "{}"
+    url_lan = "" if kind == "clock" else str(b.get("url_lan", row["url_lan"]))[:500]
+    url_wan = "" if kind == "clock" else str(b.get("url_wan", row["url_wan"]))[:500]
     db.run(
         "UPDATE item SET name=?, url_lan=?, url_wan=?, icon=?, description=?,"
-        " target=?, updated_at=? WHERE id=?",
+        " target=?, kind=?, config=?, updated_at=? WHERE id=?",
         (
             (b.get("name") or row["name"]).strip()[:60],
-            str(b.get("url_lan", row["url_lan"]))[:500],
-            str(b.get("url_wan", row["url_wan"]))[:500],
+            url_lan,
+            url_wan,
             str(b.get("icon", row["icon"]))[:200],
             str(b.get("description", row["description"]))[:200],
             b.get("target") if b.get("target") in ("_blank", "_self") else row["target"],
+            kind,
+            config,
             db.utcnow(),
             item_id,
         ),

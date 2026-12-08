@@ -62,6 +62,15 @@ def _migrate(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE icon ADD COLUMN sha TEXT")
         conn.commit()
         print("[HomDeck] 迁移：icon 表新增 sha 列（图标内容去重）", flush=True)
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(item)")}
+    if "kind" not in cols:
+        conn.execute("ALTER TABLE item ADD COLUMN kind TEXT NOT NULL DEFAULT 'link'")
+        print("[HomDeck] 迁移：item 表新增 kind 列（卡片类型）", flush=True)
+    if "config" not in cols:
+        conn.execute("ALTER TABLE item ADD COLUMN config TEXT NOT NULL DEFAULT '{}'")
+        print("[HomDeck] 迁移：item 表新增 config 列（时钟参数等）", flush=True)
+    conn.commit()
+
     # 索引必须在 sha 列存在之后建：老库的表是 IF NOT EXISTS 跳过去的，
     # 把这个语句放进 schema.sql 会在 ALTER 之前执行而报 no such column
     conn.execute(

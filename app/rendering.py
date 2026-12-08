@@ -10,9 +10,12 @@ from fastapi.templating import Jinja2Templates
 
 from . import db, security
 from .config import VERSION
+from .services import clock as clock_svc
 
 _TPL_DIR = Path(__file__).resolve().parent / "templates"
 templates = Jinja2Templates(directory=str(_TPL_DIR))
+# 表盘数字坐标要在模板里用，又不想让每个路由都记得传一遍
+templates.env.globals["dial_numbers"] = clock_svc.dial_numbers
 
 # 只接受 #rrggbb，避免把任意字符串拼进 style
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")

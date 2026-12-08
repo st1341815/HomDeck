@@ -89,6 +89,9 @@ async def probe_items(items: list[dict]) -> dict[str, dict]:
 
     for it in items:
         url = it.get("url") or ""
+        # 时钟卡没有地址，不参与探活——否则它会顶着一颗永远红的离线角标
+        if not url:
+            continue
         cached = _cache.get(url)
         if cached and now - cached[0] < CACHE_TTL:
             results[str(it["id"])] = cached[1]
