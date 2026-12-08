@@ -57,6 +57,7 @@
     renderGroups();
     renderItems();
     renderIcons();
+    renderBackground();
     fillSettings();
     renderAudit(data.audit);
   }
@@ -503,6 +504,65 @@
     }
   });
 
+  /* ---------- 首页壁纸 ---------- */
+
+  function renderBackground() {
+    const img = document.getElementById('bg-preview');
+    const empty = document.getElementById('bg-empty');
+    const clear = document.getElementById('bg-clear');
+    const name = state.settings.background || '';
+    if (name) {
+      img.src = '/bg/' + name;
+      img.hidden = false;
+      empty.hidden = true;
+      clear.hidden = false;
+    } else {
+      img.removeAttribute('src');
+      img.hidden = true;
+      empty.hidden = false;
+      clear.hidden = true;
+    }
+  }
+
+  const bgFile = document.getElementById('bg-file');
+
+  bgFile.addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    if (file.size > 8 * 1024 * 1024) {
+      alert('图片不能超过 8 MB，先压一下再传。');
+      e.target.value = '';
+      return;
+    }
+    const label = bgFile.parentElement;
+    const txt = label.firstChild;
+    const old = txt.nodeValue;
+    txt.nodeValue = '上传中…';
+    label.classList.add('busy');
+    const fd = new FormData();
+    fd.append('file', file);
+    try {
+      await api('POST', '/api/admin/background', fd);
+      await load();
+    } catch (ex) {
+      alert(ex.message);
+    } finally {
+      txt.nodeValue = old;
+      label.classList.remove('busy');
+      e.target.value = '';
+    }
+  });
+
+  document.getElementById('bg-clear').addEventListener('click', async () => {
+    if (!confirm('清除后会删掉壁纸文件，首页回到纯色背景。继续？')) return;
+    try {
+      await api('DELETE', '/api/admin/background');
+      await load();
+    } catch (ex) {
+      alert(ex.message);
+    }
+  });
+
   /* ---------- 设置 ---------- */
 
   function fillSettings() {
@@ -511,7 +571,22 @@
       const input = f.querySelector('[name="' + k + '"]');
       if (input) input.value = v;
     });
+    paintRanges();
   }
+
+  /* 滑块旁边的数值：拖的时候实时跟手，加载时也要先把初始值画出来 */
+  function paintRanges() {
+    document.querySelectorAll('#settings-form input[type="range"]').forEach((input) => {
+      const out = document.getElementById(input.name + '-val');
+      if (out) out.textContent = input.value;
+    });
+  }
+
+  document.getElementById('settings-form').addEventListener('input', (e) => {
+    if (e.target.type !== 'range') return;
+    const out = document.getElementById(e.target.name + '-val');
+    if (out) out.textContent = e.target.value;
+  });
 
   document.getElementById('settings-form').addEventListener('submit', async (e) => {
     e.preventDefault();

@@ -164,3 +164,71 @@ def list_icons() -> list[dict]:
         }
         for r in rows
     ]
+
+
+# ---------- 背景图 ----------
+
+def save_background(raw: bytes, name: str = "") -> dict:
+    """存壁纸。每次上传换一个新文件名，旧文件直接删掉。
+
+    不做内容去重：壁纸只会有一张在用，去重反而要维护一条没有调用方的记录。
+    换名字是为了让浏览器缓存自动失效——`/bg/wall.webp?v=` 这种写法一旦漏改
+    就会出现「明明换了壁纸，只有无痕窗口能看见」的诡异问题。
+    """
+    if not raw:
+        raise UploadError("文件为空")
+    if len(raw) > config.MAX_BG_BYTES:
+        raise UploadError(f"图片超过 {config.MAX_BG_BYTES // 1024 // 1024} MB")
+
+    try:
+        img = Image.open(io.BytesIO(raw))
+        img.load()
+    except (UnidentifiedImageError, OSError, SyntaxError, ValueError):
+        raise UploadError("无法识别的图片格式")
+
+    if img.format not in config.ALLOWED_IMAGE_FORMATS:
+        raise UploadError(f"不支持的图片格式：{img.format}")
+
+    # 壁纸没有透明需求，转 RGB 后 webp 能小一半
+    if img.mode not in ("RGB", "L"):
+        img = img.convert("RGB")
+    side = config.BG_MAX_SIDE
+    if max(img.size) > side:
+        img.thumbnail((side, side), Image.LANCZOS)
+
+    buf = io.BytesIO()
+    img.save(buf, "WEBP", quality=85, method=6)
+    data = buf.getvalue()
+
+    config.BG_DIR.mkdir(parents=True, exist_ok=True)
+    old = db.get_setting("background", "")
+    filename = f"wall-{token_hex(6)}.webp"
+    (config.BG_DIR / filename).write_bytes(data)
+    db.set_setting("background", filename)
+    _remove_bg_file(old)
+
+    return {
+        "background": filename,
+        "url": f"/bg/{filename}",
+        "bytes": len(data),
+        "width": img.width,
+        "height": img.height,
+        "original": (name or "wallpaper").rsplit("/", 1)[-1][:80],
+    }
+
+
+def delete_background() -> None:
+    _remove_bg_file(db.get_setting("background", ""))
+    db.set_setting("background", "")
+
+
+def _remove_bg_file(filename: str) -> None:
+    """只删自己目录下、命名符合本程序产物的文件，别的一概不动。"""
+    if not filename or "/" in filename or ".." in filename:
+        return
+    if not filename.startswith("wall-"):
+        return
+    try:
+        (config.BG_DIR / filename).unlink()
+    except OSError:
+        pass

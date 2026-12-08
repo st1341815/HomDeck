@@ -216,7 +216,7 @@ body {
 }
 
 /* 极细网格纹理：只在顶部渐显，模拟面板底纹，不做装饰色块。
-   首页有自己的舞台网格（.stage-wall::after），这里要避开，否则两层网格叠成噪声。 */
+   首页有自己的壁纸网格（.wall::after），这里要避开，否则两层网格叠成噪声。 */
 body:not(.on-stage)::before {
   content: "";
   position: fixed;
@@ -414,10 +414,13 @@ mark {
 .btn.block { width: 100%; }
 .btn[disabled] { opacity: .45; cursor: not-allowed; }
 
-/* ---------- 7. 面板首页（参考 Sun-Panel：壁纸舞台 + 居中标题时钟 + 玻璃键） ----------
-   与 v0.4 的「机架面板」是两套语言。这里换成 Sun-Panel 的那一套：
-   全屏壁纸底 + 居中大标题与时钟 + 玻璃卡片 + 光晕悬停。
-   保留的自家东西：分组机位序号（信息）、等宽数字、焦点环、40+ 的可读字号与目标尺寸。 */
+/* ---------- 7. 面板首页（对标 Atlas：48px 细栏 + 分组栅格 + 可换壁纸） ----------
+   v0.10 是「居中大标题 + 巨型时钟 + 玻璃键」，v0.12 换成 Atlas 的骨架：
+   顶部一条 48px 细栏承载品牌与入口，内容区最大 1364 居中，分组标题 16px 靠左，
+   卡片铺满整行。壁纸从「CSS 色光合成」升级成「可上传的照片」，遮罩与模糊可调。
+
+   配色只在本页覆盖（.stage 作用域）：Atlas 的深灰玻璃 / 白 72% 玻璃。
+   管理台继续用原来的仪表盘配色——工具页面和展示页面本来就该有两种密度。 */
 
 .stage {
   position: relative;
@@ -426,19 +429,53 @@ mark {
   min-height: 100vh;
   min-height: 100svh;
   isolation: isolate;
+
+  --glass: rgba(24, 24, 28, .72);
+  --glass-hover: rgba(40, 40, 47, .82);
+  --glass-line: rgba(255, 255, 255, .09);
+  --glass-line-hover: rgba(255, 255, 255, .18);
+  --glass-shadow: 0 1px 2px rgba(0, 0, 0, .16), 0 8px 24px rgba(0, 0, 0, .14);
+  --key-title: #f2f3f5;
+  --hero-dim: rgba(255, 255, 255, .58);
+  --title-shadow: 0 1px 4px rgba(0, 0, 0, .5);
+  --phbar-bg: rgba(14, 16, 20, .28);
+  --mask-rgb: 0, 0, 0;
 }
 
-/* 壁纸层：不引外链图片，用三束色光 + 深底合成一张"夜窗"，再压极细网格保持设备感。
-   以后要真实壁纸，只换 .stage-wall 的 background 即可，DOM 不用动。 */
-.stage-wall,
-.stage-mask {
+body[data-theme="light"] .stage {
+  --glass: rgba(255, 255, 255, .72);
+  --glass-hover: rgba(255, 255, 255, .9);
+  --glass-line: rgba(18, 22, 28, .08);
+  --glass-line-hover: rgba(18, 22, 28, .16);
+  --glass-shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 8px 24px rgba(16, 24, 40, .07);
+  --key-title: #16181c;
+  --hero-dim: rgba(22, 24, 28, .58);
+  --title-shadow: none;
+  --phbar-bg: rgba(250, 251, 252, .52);
+  --mask-rgb: 255, 255, 255;
+}
+
+@media (prefers-color-scheme: light) {
+  body[data-theme="auto"] .stage {
+    --glass: rgba(255, 255, 255, .72);
+    --glass-hover: rgba(255, 255, 255, .9);
+    --glass-line: rgba(18, 22, 28, .08);
+    --glass-line-hover: rgba(18, 22, 28, .16);
+    --glass-shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 8px 24px rgba(16, 24, 40, .07);
+    --key-title: #16181c;
+    --hero-dim: rgba(22, 24, 28, .58);
+    --title-shadow: none;
+    --phbar-bg: rgba(250, 251, 252, .52);
+    --mask-rgb: 255, 255, 255;
+  }
+}
+
+/* --- 壁纸层：没上传照片时用原来的三束色光兜底，上传后换成照片 + 可调遮罩 --- */
+.wall {
   position: fixed;
   inset: 0;
-  pointer-events: none;
-}
-
-.stage-wall {
   z-index: -2;
+  pointer-events: none;
   background:
     radial-gradient(78% 62% at 16% 6%, var(--wall-a), transparent 62%),
     radial-gradient(66% 58% at 86% 10%, var(--wall-b), transparent 58%),
@@ -446,7 +483,8 @@ mark {
     var(--wall-base);
 }
 
-.stage-wall::before {
+/* 兜底色光上的噪点与细网格：让纯渐变不显得"塑料"。有照片时统统不出现 */
+.wall::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -455,7 +493,7 @@ mark {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-.stage-wall::after {
+.wall::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -467,34 +505,86 @@ mark {
   mask-image: radial-gradient(120% 80% at 50% 0%, #000 10%, transparent 76%);
 }
 
-/* 遮罩：Sun-Panel 的可配"背景遮罩"，这里固定成上下两道暗角，保证白字在色光上也够读 */
-.stage-mask {
-  z-index: -1;
-  background: linear-gradient(180deg, var(--veil-top) 0%, var(--veil-bottom) 100%);
+/* 照片壁纸：往外扩一圈再模糊，否则边缘会透出黑边（blur 会把边界吸掉） */
+.wall-image {
+  inset: -64px;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  filter: blur(var(--wall-blur, 10px));
 }
 
-/* --- 右上悬浮入口：面板不再有顶栏，管理/登录/WAN 收进两枚玻璃胶囊 --- */
-.dock {
-  position: fixed;
-  top: calc(16px + env(safe-area-inset-top));
-  right: 18px;
-  z-index: 30;
+/* 照片上不要噪点和网格，直接盖遮罩：压暗（深色）或压亮（浅色），强度可调 */
+.wall-image::before { content: none; }
+
+.wall-image::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(var(--mask-rgb), var(--wall-mask, .35));
+}
+
+/* --- 顶栏：48px，品牌在左，入口在右（Atlas 的 .main-header 尺寸） --- */
+.phbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  height: calc(48px + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) 24px 0;
+  background: var(--phbar-bg);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.phbar-brand {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+  color: var(--key-title);
+  text-decoration: none;
+  text-shadow: var(--title-shadow);
 }
 
-.dock-btn {
+.phbar-mark { font-size: 18px; line-height: 1; }
+
+.phbar-name {
+  font-size: var(--fs-4);
+  font-weight: 600;
+  letter-spacing: .01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.phbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.phbar-clock {
+  font: 500 var(--fs-2)/1 var(--mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .04em;
+  color: var(--hero-dim);
+  white-space: nowrap;
+  text-shadow: var(--title-shadow);
+}
+
+.phbar-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 38px;
-  padding: 0 15px;
+  height: 30px;
+  padding: 0 12px;
   border-radius: var(--r-pill);
   border: 1px solid var(--glass-line);
   background: var(--glass);
-  -webkit-backdrop-filter: blur(14px) saturate(130%);
-  backdrop-filter: blur(14px) saturate(130%);
   color: var(--key-title);
   font: 500 var(--fs-2)/1 inherit;
   text-decoration: none;
@@ -502,144 +592,93 @@ mark {
   transition: background var(--t-fast) var(--ease),
               border-color var(--t-fast) var(--ease);
 }
-.dock-btn:hover { background: var(--glass-hover); border-color: var(--glass-line-hover); }
-.dock-btn:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.phbar-btn:hover { background: var(--glass-hover); border-color: var(--glass-line-hover); }
+.phbar-btn:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 
 /* WAN 告警：手机 + 蜂窝是唯一会出现它的场景，任何时候都不隐藏 */
-.dock-wan {
+.phbar-wan {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 38px;
-  padding: 0 13px;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
   border-radius: var(--r-pill);
   border: 1px solid color-mix(in srgb, var(--danger) 52%, transparent);
-  background: color-mix(in srgb, var(--danger) 16%, var(--glass));
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
+  background: color-mix(in srgb, var(--danger) 20%, transparent);
   color: #fff;
-  font: 600 var(--fs-1)/1 var(--mono);
+  font: 600 10px/1 var(--mono);
   letter-spacing: .08em;
   white-space: nowrap;
 }
-.dock-wan::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--danger);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 28%, transparent);
-}
 
-/* --- 头部：标题 | 时钟，下面一条宽搜索（Sun-Panel 的同款节奏） --- */
-.hero {
+/* --- 内容区 --- */
+.wrap {
+  position: relative;
+  z-index: 1;
   width: 100%;
-  max-width: 1280px;
+  max-width: 1364px;
   margin: 0 auto;
-  padding: 84px var(--sp-6) 0;
-  text-align: center;
+  padding: 22px 24px var(--sp-7);
 }
 
-.hero-line {
+.toolbar { margin-bottom: 22px; }
+
+/* --- 搜索：一条窄工具栏，不再占满整屏（Atlas 把搜索做成卡片，这里保留常驻输入框） --- */
+.search-box {
+  position: relative;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 18px;
-  margin: 0;
-  white-space: nowrap;
+  max-width: 380px;
 }
 
-/* 显示型字号用独立的 clamp，不占正文档位（正文档位只管 12–32） */
-.hero-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  margin: 0;
-  font: 700 clamp(26px, 3vw, 40px)/1.15 -apple-system, BlinkMacSystemFont,
-        "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-  letter-spacing: -.01em;
-  color: var(--key-title);
-  text-shadow: var(--title-shadow);
-}
-
-.hero-mark {
-  font-size: .92em;
-  line-height: 1;
-  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, .45));
-}
-
-.hero-sep {
-  font: 300 clamp(22px, 2.4vw, 34px)/1 var(--mono);
-  color: var(--hero-dim);
-  text-shadow: var(--title-shadow);
-}
-
-.hero-clock {
-  font: 300 clamp(26px, 3vw, 40px)/1.15 var(--mono);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -.02em;
-  color: var(--hero-dim);
-  text-shadow: var(--title-shadow);
-}
-
-/* 搜索框：固定 560、不再跳宽。id 选择器覆盖顶栏那版 .search */
-#search {
+.search {
   width: 100%;
-  height: 46px;
-  padding: 0 46px 0 108px;
-  border-radius: var(--r-pill);
+  height: 40px;
+  padding: 0 92px 0 14px;
   border: 1px solid var(--glass-line);
+  border-radius: 10px;
   background: var(--glass);
-  -webkit-backdrop-filter: blur(16px) saturate(130%);
-  backdrop-filter: blur(16px) saturate(130%);
-  color: var(--fg);
-  font: 400 var(--fs-3)/1 inherit;
+  -webkit-backdrop-filter: blur(12px) saturate(130%);
+  backdrop-filter: blur(12px) saturate(130%);
+  color: var(--key-title);
+  font: 400 var(--fs-2)/1 inherit;
   outline: none;
   transition: border-color var(--t-fast) var(--ease),
-              background var(--t-fast) var(--ease),
-              box-shadow var(--t-fast) var(--ease);
+              background var(--t-fast) var(--ease);
 }
-#search::placeholder { color: var(--hero-dim); }
-#search:focus {
-  background: var(--glass-hover);
-  border-color: var(--glass-line-hover);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent);
-}
-#search::-webkit-search-cancel-button { -webkit-appearance: none; }
 
-.hero-search {
-  position: relative;
-  width: min(560px, 100%);
-  margin: 24px auto 0;
+.search::placeholder { color: var(--hero-dim); }
+.search::-webkit-search-cancel-button { display: none; }
+.search:hover { border-color: var(--glass-line-hover); }
+.search:focus {
+  border-color: color-mix(in srgb, var(--accent) 62%, var(--glass-line));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
 }
-/* 搜索范围选择器：本站 / 百度 / 谷歌。
-   Sun-Panel 也把"搜哪儿"放在搜索框里，这是搜索框该有的一个开关，
-   只是它藏在设置里，这里直接摆出来——40+ 用户不会去设置页找它。 */
+
 .engine-wrap {
   position: absolute;
-  left: 6px;
-  top: 6px;
-  z-index: 2;
+  left: 4px;
+  top: 4px;
 }
 
 .engine {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 34px;
-  padding: 0 12px;
+  height: 32px;
+  padding: 0 9px;
   border: 0;
-  border-radius: var(--r-pill);
-  background: rgba(255, 255, 255, .09);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, .10);
   color: var(--key-title);
-  font: 500 var(--fs-2)/1 inherit;
-  white-space: nowrap;
+  font: 500 var(--fs-1)/1 inherit;
   cursor: pointer;
+  white-space: nowrap;
   transition: background var(--t-fast) var(--ease);
 }
-.engine:hover { background: rgba(255, 255, 255, .16); }
+.engine:hover { background: rgba(255, 255, 255, .18); }
 .engine:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
-.engine[aria-expanded="true"] { background: rgba(255, 255, 255, .18); }
+.engine[aria-expanded="true"] { background: rgba(255, 255, 255, .22); }
 
 .engine-caret {
   font-size: 10px;
@@ -687,11 +726,16 @@ mark {
   color: var(--hero-dim);
 }
 
-.hero-search .search-count {
-  right: 18px;
+.search-count {
+  position: absolute;
+  right: 12px;
   top: 50%;
   transform: translateY(-50%);
+  font: 500 var(--fs-1)/1 var(--mono);
+  font-variant-numeric: tabular-nums;
   color: var(--hero-dim);
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 .wrap {
@@ -1272,6 +1316,53 @@ mark {
 .form-grid .wide { grid-column: 1 / -1; }
 .form-actions { display: flex; align-items: center; gap: var(--sp-3); }
 
+/* ---------- 首页壁纸（设置页） ---------- */
+.bg-box {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  gap: var(--sp-4);
+  align-items: start;
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-2);
+  background: var(--bg);
+}
+.bg-thumb {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 10;
+  border-radius: var(--r-1);
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--fg-faint);
+  font-size: var(--fs-2);
+  white-space: nowrap;
+}
+.bg-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.bg-side { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+.bg-ops { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.bg-ops .busy { opacity: .55; pointer-events: none; }
+.bg-side .hint { margin: 0; }
+
+/* range 套用 .field input 的通用样式会变成 40px 高带边框的方块，这里压平 */
+.field input[type="range"] {
+  height: 34px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+/* 滑块数值回显：等宽数字，拖的时候不抖宽度 */
+.field > span b {
+  margin-left: var(--sp-2);
+  color: var(--accent);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
 .card-box {
   background: var(--surface);
   border: 1px solid var(--line);
@@ -1522,6 +1613,8 @@ mark {
 @media (max-width: 760px) {
   .pane-grid { grid-template-columns: 1fr; }
   .form-grid { grid-template-columns: 1fr; }
+  .bg-box { grid-template-columns: 1fr; }
+  .bg-thumb { max-width: 240px; }
   .search { width: 150px; }
   .search:focus { width: 180px; }
   /* 手机上一行 8 个会挤成一撮，退回自适应 */
@@ -1551,19 +1644,16 @@ mark {
     border-radius: 50%;
     background: var(--danger);
   }
-  .search-box { flex: 1; min-width: 0; }
-  /* 手机端首页：头部收窄、玻璃键 68、两到三列 */
-  .hero { padding: 66px var(--sp-3) 0; }
-  .hero-line { gap: 12px; }
-  .hero-search { margin-top: 18px; }
-  #search { height: 44px; padding: 0 38px 0 96px; font-size: var(--fs-3); }
-  .engine-wrap { left: 5px; top: 5px; }
-  .engine { height: 34px; padding: 0 10px; font-size: var(--fs-1); }
-  .hero-search .search-count { right: 14px; }
+  /* 手机端首页：顶栏收窄、搜索占满一行、卡片两列；顶栏时钟让位给「管理」按钮 */
+  .phbar { padding-left: var(--sp-3); padding-right: var(--sp-3); gap: var(--sp-2); }
+  .phbar-name { font-size: var(--fs-3); }
+  .phbar-clock { display: none; }
+  .search-box { max-width: none; }
+  .search { height: 42px; padding: 0 78px 0 12px; font-size: var(--fs-3); }
+  .engine-wrap { left: 4px; top: 5px; }
+  .engine { height: 32px; padding: 0 8px; }
   .wrap { padding: var(--sp-4) var(--sp-3) var(--sp-6); }
-  .dock { top: calc(12px + env(safe-area-inset-top)); right: 12px; gap: 6px; }
-  .dock-btn { height: 34px; padding: 0 12px; }
-  .dock-wan { height: 34px; padding: 0 10px; }
+  .toolbar { margin-bottom: 16px; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 10px; }
   .card { gap: 9px; min-height: 58px; padding: 9px 10px; }
   .card-icon { width: 36px; height: 36px; font-size: 21px; border-radius: 9px; }

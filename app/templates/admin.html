@@ -75,6 +75,22 @@
           <option value="0">关</option>
         </select>
       </label>
+      <div class="bg-box wide">
+        <div class="bg-thumb"><img id="bg-preview" alt="" hidden><span id="bg-empty">未设置</span></div>
+        <div class="bg-side">
+          <div class="bg-ops">
+            <label class="btn primary upload">选择图片<input type="file" id="bg-file" accept="image/png,image/jpeg,image/webp" hidden></label>
+            <button class="btn" type="button" id="bg-clear" hidden>清除壁纸</button>
+          </div>
+          <p class="hint">PNG / JPEG / WebP，≤ 8 MB，自动转 2560px 宽的 WebP。铺满首页背景，卡片区半透明压在上面；上面两个滑块调遮罩和模糊，改完点「保存设置」生效。</p>
+        </div>
+      </div>
+      <label class="field"><span>壁纸遮罩强度（越大前景越清楚）<b id="background_mask-val"></b></span>
+        <input name="background_mask" type="range" min="0" max="0.9" step="0.05">
+      </label>
+      <label class="field"><span>壁纸模糊半径 px<b id="background_blur-val"></b></span>
+        <input name="background_blur" type="range" min="0" max="40" step="2">
+      </label>
       <div class="form-actions wide">
         <button class="btn primary" type="submit">保存设置</button>
         <span class="ok" id="settings-ok" hidden>已保存</span>

@@ -4,7 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
 
-from .. import db, security
+from .. import config, db, security
 from ..rendering import render
 from ..services import probe, visits
 
@@ -47,6 +47,15 @@ def _visible_items(lan: bool) -> list[dict]:
     return out
 
 
+def _clamp(value: str, default: float, lo: float, hi: float) -> float:
+    """设置值是字符串，直接拼进 style 前先夹到合法区间——避免有人把 CSS 塞进来。"""
+    try:
+        num = float(value)
+    except (TypeError, ValueError):
+        return default
+    return max(lo, min(hi, num))
+
+
 def build_panel(ip: str) -> dict:
     lan = security.is_lan(ip)
     groups = [dict(r) for r in db.all_rows("SELECT * FROM grp WHERE visible=1 ORDER BY sort, id")]
@@ -57,6 +66,12 @@ def build_panel(ip: str) -> dict:
     for g in groups:
         cards = by_group.get(g["id"], [])
         out.append({"id": g["id"], "name": g["name"], "icon": g["icon"], "items": cards})
+
+    bg_name = db.get_setting("background", "")
+    # 只认本程序产出的文件名，防止把 setting 里塞进来的路径当成图片发出去
+    if "/" in bg_name or ".." in bg_name or not bg_name.startswith("wall-"):
+        bg_name = ""
+
     return {
         "site": {
             "name": db.get_setting("site_name", "HomDeck"),
@@ -65,6 +80,13 @@ def build_panel(ip: str) -> dict:
             "theme": db.get_setting("theme", "auto"),
             "accent": db.get_setting("accent", ""),
             "probe": db.get_setting("probe_enabled", "1") == "1",
+            "background": bg_name,
+            "mask": _clamp(
+                db.get_setting("background_mask", config.BG_MASK_DEFAULT), 0.35, 0.0, 0.9
+            ),
+            "blur": _clamp(
+                db.get_setting("background_blur", config.BG_BLUR_DEFAULT), 10.0, 0.0, 40.0
+            ),
         },
         "is_lan": lan,
         "groups": out,

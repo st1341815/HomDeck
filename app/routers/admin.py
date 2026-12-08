@@ -277,13 +277,38 @@ def delete_icon(icon_id: int, request: Request):
     return {"ok": True}
 
 
+# ---------- 背景图 ----------
+
+@router.post("/api/admin/background")
+async def upload_background(request: Request, file: UploadFile = File(...)):
+    user = _guard(request, "write")
+    raw = await file.read()
+    try:
+        meta = upload_svc.save_background(raw, file.filename or "wallpaper")
+    except upload_svc.UploadError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    db.audit(user["id"], "background.upload", meta["background"], security.client_ip(request), "")
+    return {"ok": True, **meta}
+
+
+@router.delete("/api/admin/background")
+def delete_background(request: Request):
+    user = _guard(request, "write")
+    upload_svc.delete_background()
+    db.audit(user["id"], "background.delete", "", security.client_ip(request), "")
+    return {"ok": True}
+
+
 # ---------- 设置 / 密码 ----------
 
 @router.put("/api/admin/settings")
 async def update_settings(request: Request):
     user = _guard(request, "write")
     body = await request.json()
-    allow = {"site_name", "site_icon", "theme", "accent", "lan_cidrs", "footer", "require_login", "probe_enabled"}
+    allow = {
+        "site_name", "site_icon", "theme", "accent", "lan_cidrs", "footer",
+        "require_login", "probe_enabled", "background_mask", "background_blur",
+    }
     for k, v in body.items():
         if k in allow:
             val = str(v)[:500]

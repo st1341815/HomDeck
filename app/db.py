@@ -103,6 +103,11 @@ def _seed_settings(conn: sqlite3.Connection) -> None:
         "lan_cidrs": config.DEFAULT_LAN_CIDRS,
         "footer": "",
         "require_login": "0",
+        # 首页壁纸：默认不设图，靠纯渐变兜底；两个调节值必须有初始值，
+        # 否则老库升级上来时管理台的滑块会停在 min=0，一保存就把遮罩清零
+        "background": "",
+        "background_mask": config.BG_MASK_DEFAULT,
+        "background_blur": config.BG_BLUR_DEFAULT,
         # 对象存储备份：默认全空 + 关闭，配好之后由管理员手动打开
         "s3_endpoint": "",
         "s3_region": "us-east-1",

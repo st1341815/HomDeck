@@ -10,7 +10,7 @@ ICON_DIR = DATA_DIR / "icons"
 DB_PATH = DATA_DIR / "app.db"
 SCHEMA_PATH = BASE_DIR / "schema.sql"
 
-VERSION = "0.11.0"
+VERSION = "0.12.0"
 
 # 会话签名密钥：优先环境变量，其次持久化到 data/secret.key
 SECRET_KEY = os.environ.get("HOMEDECK_SECRET", "")
@@ -31,6 +31,14 @@ DEFAULT_LAN_CIDRS = "127.0.0.1/32,192.168.0.0/16,10.0.0.0/8,172.16.0.0/12"
 MAX_ICON_BYTES = 512 * 1024
 ICON_MAX_SIDE = 512
 ALLOWED_IMAGE_FORMATS = {"PNG", "JPEG", "WEBP", "GIF", "ICO"}
+
+# 背景图：尺寸和体积都放宽，壁纸本来就是一整张照片
+BG_DIR = DATA_DIR / "bg"
+MAX_BG_BYTES = 8 * 1024 * 1024
+BG_MAX_SIDE = 2560
+# 遮罩与模糊的默认值：遮罩压暗壁纸保证前景文字可读，模糊让壁纸退到后面去
+BG_MASK_DEFAULT = "0.35"
+BG_BLUR_DEFAULT = "10"
 
 # 限流
 LOGIN_LIMIT_PER_MIN = 5
