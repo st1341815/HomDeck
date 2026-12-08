@@ -10,7 +10,7 @@ ICON_DIR = DATA_DIR / "icons"
 DB_PATH = DATA_DIR / "app.db"
 SCHEMA_PATH = BASE_DIR / "schema.sql"
 
-VERSION = "0.14.4"
+VERSION = "0.14.5"
 
 # 会话签名密钥：优先环境变量，其次持久化到 data/secret.key
 SECRET_KEY = os.environ.get("HOMEDECK_SECRET", "")

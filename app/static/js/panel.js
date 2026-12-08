@@ -42,6 +42,7 @@
   const ENGINES = loadEngines();
   const ENGINE_KEY = 'homedeck.engine';
   const engineSel = document.getElementById('engine-select');
+  const searchGo = document.getElementById('search-go');
   let engine = ENGINES[0];
 
   /* 下拉选项：每个引擎一个 option，本站固定第一项。
@@ -67,6 +68,13 @@
       engineSel.value = engine.id;
       engineSel.title = engine.hint ? engine.name + ' · ' + engine.hint : engine.name;
     }
+    if (searchGo) {
+      // 按钮的含义随引擎变：本站是「跳结果」，外部队是「搜索」。
+      // 不写死成「搜索」——本站模式点它并不会去搜网页。
+      const label = engine.url ? '用' + engine.name + '搜索' : '跳到第一个结果';
+      searchGo.title = label;
+      searchGo.setAttribute('aria-label', label);
+    }
     try { localStorage.setItem(ENGINE_KEY, engine.id); } catch (err) { /* 隐私模式忽略 */ }
     applyFilter();
   }
@@ -80,6 +88,24 @@
     const target = engine.url ? engine : ENGINES.filter((e) => e.url)[0];
     if (!target) return;
     window.open(target.url + encodeURIComponent(q), '_blank', 'noopener,noreferrer');
+  }
+
+  /* 「执行搜索」这个动作只有一份实现：回车和右端的放大镜按钮都走它。
+     本站模式没有可提交的查询（过滤是实时的），所以它的语义是「跳到第一个结果」；
+     外部引擎模式才是真的把词送出去。 */
+  function submitSearch() {
+    if (engine.url) { runEngineSearch(); return; }
+    const first = visibleCards()[0];
+    if (first) focusCard(first);
+    else if (input) input.focus();
+  }
+
+  if (searchGo) {
+    searchGo.addEventListener('click', () => {
+      submitSearch();
+      // 本站模式跳走焦点后，输入框的 caret 不该留在原地——回车路径同理
+      if (engine.url && input) input.focus();
+    });
   }
 
   if (engineSel) {
@@ -208,10 +234,7 @@
           // 百度/谷歌模式：回车直接搜；本站模式：Ctrl/⌘+Enter 也算"搜网页"，用百度
           if (engine.url) runEngineSearch();
           else if (e.metaKey || e.ctrlKey) runEngineSearch();
-          else {
-            const first = visibleCards()[0];
-            if (first) focusCard(first);
-          }
+          else submitSearch();
           return;
         }
         if (e.key === 'ArrowDown' && !engine.url) {

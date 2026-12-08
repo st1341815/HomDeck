@@ -746,7 +746,7 @@ body[data-theme="light"] .stage {
   flex: 1 1 auto;
   min-width: 0;
   height: 36px;
-  padding: 0 84px 0 10px;   /* 右侧 84 给搜索计数让位 */
+  padding: 0 84px 0 10px;   /* 右侧 84：计数（right 54）+ 提交按钮（36+4） */
   border: 0;
   border-radius: 8px;
   background: transparent;
@@ -759,7 +759,7 @@ body[data-theme="light"] .stage {
 
 .search-count {
   position: absolute;
-  right: 14px;
+  right: 54px;   /* 让开右侧的提交按钮，别压在放大镜上 */
   top: 50%;
   transform: translateY(-50%);
   font: 500 var(--fs-1)/1 var(--mono);
@@ -768,6 +768,27 @@ body[data-theme="light"] .stage {
   white-space: nowrap;
   pointer-events: none;
 }
+
+/* 提交按钮：搜索条右端的主操作。
+   本站模式点它 = Enter（跳到第一个结果），外部引擎模式 = 提交搜索，
+   title 会跟着引擎换，所以它任何时候都有意义，不会出现「按了没反应」。 */
+.search-go {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-left: 2px;
+  border: 0;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+  color: var(--key-title);
+  cursor: pointer;
+  transition: background var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+}
+.search-go:hover { background: color-mix(in srgb, var(--accent) 46%, transparent); }
+.search-go:active { transform: scale(.94); }
+.search-go:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
 
 .wrap {
   position: relative;
@@ -1706,7 +1727,9 @@ body[data-theme="light"] .stage {
   .hdbar-name { font-size: var(--fs-3); }
   .clock { margin: 26px 0 22px; gap: 8px; }
   .search-box { max-width: none; }
-  .search { height: 38px; padding: 0 72px 0 8px; }
+  .search { height: 38px; padding: 0 76px 0 8px; }
+  .search-go { width: 34px; height: 34px; }
+  .search-count { right: 50px; }
   /* 手机上搜索条占满整行，下拉不能抢输入框的宽度：限到 96px，超长名字省略 */
   .engine-select { max-width: 96px; height: 34px; padding: 0 24px 0 8px; }
   .engine-caret { right: 8px; }

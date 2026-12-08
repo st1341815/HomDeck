@@ -55,6 +55,14 @@
         </span>
         <input id="search" class="search" type="search" placeholder="搜索本站服务" autocomplete="off" spellcheck="false" aria-label="搜索">
         <span class="search-count" id="search-count" hidden></span>
+        {# 提交按钮：本站模式下等同 Enter（跳到第一个结果），外部引擎模式下提交搜索。
+           回车本来就能用，但没有可见的按钮，用户不知道这行是能「执行」的。 #}
+        <button class="search-go" id="search-go" type="button" aria-label="搜索">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+            <circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.6"/>
+            <path d="M10.6 10.6l3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+        </button>
       </div>
     </div>
 
