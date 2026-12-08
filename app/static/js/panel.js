@@ -41,97 +41,68 @@
 
   const ENGINES = loadEngines();
   const ENGINE_KEY = 'homedeck.engine';
-  const engineBtn = document.getElementById('engine-btn');
-  const engineName = document.getElementById('engine-name');
-  const engineMenu = document.getElementById('engine-menu');
+  const engineSeg = document.getElementById('engine-seg');
   let engine = ENGINES[0];
 
-  function renderEngineMenu() {
-    if (!engineMenu) return;
+  /* 分段按钮：每个引擎一个 button，选中态用 aria-checked。
+     比下拉少一次点击，也让"当前在搜哪儿"一眼可见。 */
+  function renderEngines() {
+    if (!engineSeg) return;
+    engineSeg.textContent = '';
     ENGINES.forEach((e) => {
-      const li = document.createElement('li');
-      li.dataset.id = e.id;
-      li.setAttribute('role', 'option');
-      li.tabIndex = 0;
-
-      const label = document.createElement('span');
-      label.textContent = e.name;
-      const right = document.createElement('span');
-      right.className = 'engine-hint';
-      const tick = document.createElement('span');
-      tick.className = 'engine-tick';
-      tick.textContent = '✓';
-      right.appendChild(tick);
-      if (e.hint) right.appendChild(document.createTextNode(' ' + e.hint));
-      li.appendChild(label);
-      li.appendChild(right);
-
-      li.addEventListener('click', () => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.id = e.id;
+      btn.textContent = e.name;
+      // 提示语（比如"需能访问"）放在 title 里，不占按钮宽度——
+      // 一排按钮里塞提示会把搜索条撑爆
+      btn.title = e.hint ? e.name + ' · ' + e.hint : e.name;
+      btn.setAttribute('role', 'radio');
+      btn.setAttribute('aria-checked', 'false');
+      btn.addEventListener('click', () => {
         setEngine(e.id);
-        closeEngineMenu();
         if (input) input.focus();
       });
-      li.addEventListener('keydown', (ev) => {
-        if (ev.key === 'Enter' || ev.key === ' ') {
-          ev.preventDefault();
-          setEngine(e.id);
-          closeEngineMenu();
-          if (input) input.focus();
-        }
-      });
-      engineMenu.appendChild(li);
+      engineSeg.appendChild(btn);
     });
-  }
-
-  function closeEngineMenu() {
-    if (!engineMenu || engineMenu.hidden) return;
-    engineMenu.hidden = true;
-    if (engineBtn) engineBtn.setAttribute('aria-expanded', 'false');
-  }
-
-  function openEngineMenu() {
-    if (!engineMenu) return;
-    engineMenu.hidden = false;
-    if (engineBtn) engineBtn.setAttribute('aria-expanded', 'true');
-    const cur = engineMenu.querySelector('li[aria-selected="true"]');
-    if (cur) cur.focus();
   }
 
   function setEngine(id) {
     engine = ENGINES.filter((e) => e.id === id)[0] || ENGINES[0];
-    if (engineName) engineName.textContent = engine.name;
     if (input) input.placeholder = engine.placeholder;
-    if (engineMenu) {
-      Array.prototype.forEach.call(engineMenu.children, (li) => {
-        li.setAttribute('aria-selected', String(li.dataset.id === engine.id));
+    if (engineSeg) {
+      Array.prototype.forEach.call(engineSeg.children, (btn) => {
+        btn.setAttribute('aria-checked', String(btn.dataset.id === engine.id));
       });
+      // 引擎多到要横向滚动时，把选中项滚进视野——否则刷新后看不到自己选的是哪个。
+      // 不用 scrollIntoView：它会把整个页面一起滚，这里只该动容器。
+      const cur = engineSeg.querySelector('[aria-checked="true"]');
+      if (cur) {
+        const left = cur.offsetLeft - 4;
+        const right = left + cur.offsetWidth + 8;
+        if (left < engineSeg.scrollLeft) engineSeg.scrollLeft = left;
+        else if (right > engineSeg.scrollLeft + engineSeg.clientWidth) {
+          engineSeg.scrollLeft = right - engineSeg.clientWidth;
+        }
+      }
     }
     try { localStorage.setItem(ENGINE_KEY, engine.id); } catch (err) { /* 隐私模式忽略 */ }
     applyFilter();
   }
 
+  /* 只在用户明确挑了外部引擎时搜网页；本站模式下的 Ctrl/⌘+Enter 借用第一个
+     外部引擎（原来写死 ENGINES[1]，现在外部引擎可能一个都没配，得判空）。 */
   function runEngineSearch() {
     if (!input) return;
     const q = (input.value || '').trim();
     if (!q) { input.focus(); return; }
-    if (!engine.url) return;
-    window.open(engine.url + encodeURIComponent(q), '_blank', 'noopener,noreferrer');
+    const target = engine.url ? engine : ENGINES.filter((e) => e.url)[0];
+    if (!target) return;
+    window.open(target.url + encodeURIComponent(q), '_blank', 'noopener,noreferrer');
   }
 
-  if (engineBtn) {
-    // 后台一个外部引擎都没配：下拉里只剩「本站」，那这个按钮就是纯噪音
-    if (ENGINES.length < 2) engineBtn.hidden = true;
-    renderEngineMenu();
-    engineBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (engineMenu && engineMenu.hidden) openEngineMenu();
-      else closeEngineMenu();
-    });
-    document.addEventListener('click', (e) => {
-      if (engineMenu && !engineMenu.hidden && !engineMenu.contains(e.target) && e.target !== engineBtn) {
-        closeEngineMenu();
-      }
-    });
+  if (engineSeg) {
+    renderEngines();
     let saved = '';
     try { saved = localStorage.getItem(ENGINE_KEY) || ''; } catch (err) { saved = ''; }
     setEngine(saved || 'local');
@@ -238,10 +209,6 @@
       }
 
       if (e.key === 'Escape' && document.activeElement === input) {
-        if (engineMenu && !engineMenu.hidden) {
-          closeEngineMenu();
-          return;
-        }
         input.value = '';
         query = '';
         applyFilter();

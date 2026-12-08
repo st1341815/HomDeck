@@ -44,15 +44,8 @@
 
     <div class="toolbar">
       <div class="search-box">
-        <div class="engine-wrap">
-          <button class="engine" id="engine-btn" type="button"
-                  aria-haspopup="listbox" aria-expanded="false" aria-controls="engine-menu"
-                  title="切换搜索范围">
-            <span id="engine-name">本站</span>
-            <span class="engine-caret" aria-hidden="true">▾</span>
-          </button>
-          <ul class="engine-menu" id="engine-menu" role="listbox" aria-label="搜索引擎" hidden></ul>
-        </div>
+        {# 引擎按钮由 panel.js 按后台配置渲染：本站固定第一位，其余是外部引擎 #}
+        <div class="engine-seg" id="engine-seg" role="radiogroup" aria-label="搜索范围"></div>
         <input id="search" class="search" type="search" placeholder="搜索本站服务" autocomplete="off" spellcheck="false" aria-label="搜索">
         <span class="search-count" id="search-count" hidden></span>
       </div>

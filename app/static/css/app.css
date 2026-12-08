@@ -661,119 +661,88 @@ body[data-theme="light"] .stage {
 }
 
 /* 搜索栏居中：父级 flex 居中 + 自身设上限宽，窄屏自然占满 */
+/* 搜索栏居中、限宽 600。外框自己承担玻璃底和边框，里面的分段控件和输入框
+   都退成透明的——引擎按钮是「嵌在里面」，不是浮在上层盖住文字。 */
 .toolbar {
   display: flex;
   justify-content: center;
   margin-bottom: 26px;
 }
 
-/* --- 搜索：一条窄工具栏，不再占满整屏（Atlas 把搜索做成卡片，这里保留常驻输入框） --- */
 .search-box {
   position: relative;
   display: flex;
   align-items: center;
+  gap: 2px;
   width: 100%;
-  max-width: 460px;
-}
-
-.search {
-  width: 100%;
-  height: 40px;
-  padding: 0 92px 0 14px;
+  max-width: 600px;
+  padding: 4px;
   border: 1px solid var(--glass-line);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--glass);
   -webkit-backdrop-filter: blur(12px) saturate(130%);
   backdrop-filter: blur(12px) saturate(130%);
-  color: var(--key-title);
-  font: 400 var(--fs-2)/1 inherit;
-  outline: none;
-  transition: border-color var(--t-fast) var(--ease),
-              background var(--t-fast) var(--ease);
+  transition: border-color var(--t-fast) var(--ease);
 }
-
-.search::placeholder { color: var(--hero-dim); }
-.search::-webkit-search-cancel-button { display: none; }
-.search:hover { border-color: var(--glass-line-hover); }
-.search:focus {
+.search-box:hover { border-color: var(--glass-line-hover); }
+.search-box:focus-within {
   border-color: color-mix(in srgb, var(--accent) 62%, var(--glass-line));
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
-.engine-wrap {
-  position: absolute;
-  left: 4px;
-  top: 4px;
-}
-
-.engine {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 32px;
-  padding: 0 9px;
-  border: 0;
-  border-radius: 7px;
-  background: rgba(255, 255, 255, .10);
-  color: var(--key-title);
-  font: 500 var(--fs-1)/1 inherit;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background var(--t-fast) var(--ease);
-}
-.engine:hover { background: rgba(255, 255, 255, .18); }
-.engine:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
-.engine[aria-expanded="true"] { background: rgba(255, 255, 255, .22); }
-
-.engine-caret {
-  font-size: 10px;
-  line-height: 1;
-  opacity: .7;
-  transform: translateY(.5px);
-}
-
-.engine-menu {
-  position: absolute;
-  top: calc(100% + 10px);
-  left: 0;
-  min-width: 168px;
-  margin: 0;
-  padding: 6px;
-  list-style: none;
-  border-radius: 14px;
-  border: 1px solid var(--glass-line-hover);
-  background: var(--menu-bg);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, .34);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
-  backdrop-filter: blur(18px) saturate(140%);
-  z-index: 40;
-}
-
-.engine-menu li {
+/* 引擎切换：横排分段按钮，选中项用主题色压底。
+   放不下就横向滚动，不换行——搜索条只有一行，换行会把输入框挤到下一行去。 */
+.engine-seg {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  height: 36px;
-  padding: 0 10px;
-  border-radius: 9px;
-  color: var(--key-title);
-  font: 500 var(--fs-3)/1 inherit;
+  gap: 2px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 62%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.engine-seg::-webkit-scrollbar { display: none; }
+
+.engine-seg button {
+  flex: 0 0 auto;
+  height: 32px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--hero-dim);
+  font: 500 var(--fs-2)/1 inherit;
   white-space: nowrap;
   cursor: pointer;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
-.engine-menu li:hover { background: rgba(255, 255, 255, .10); }
-.engine-menu li[aria-selected="true"] { color: var(--accent-text); }
-.engine-menu li[aria-selected="true"] .engine-tick { opacity: 1; }
-.engine-tick { opacity: 0; font: 600 var(--fs-1)/1 var(--mono); }
-.engine-menu li .engine-hint {
-  font: 400 var(--fs-1)/1 var(--mono);
-  color: var(--hero-dim);
+.engine-seg button:hover { background: rgba(255, 255, 255, .10); color: var(--key-title); }
+.engine-seg button[aria-checked="true"] {
+  background: color-mix(in srgb, var(--accent) 32%, transparent);
+  color: var(--key-title);
 }
+.engine-seg button:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+
+.search {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 36px;
+  padding: 0 84px 0 10px;   /* 右侧 84 给搜索计数让位 */
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--key-title);
+  font: 400 var(--fs-2)/1 inherit;
+  outline: none;
+}
+.search::placeholder { color: var(--hero-dim); }
+.search::-webkit-search-cancel-button { display: none; }
 
 .search-count {
   position: absolute;
-  right: 12px;
+  right: 14px;
   top: 50%;
   transform: translateY(-50%);
   font: 500 var(--fs-1)/1 var(--mono);
@@ -1706,9 +1675,9 @@ body[data-theme="light"] .stage {
   .hdbar-name { font-size: var(--fs-3); }
   .clock { margin: 26px 0 22px; gap: 8px; }
   .search-box { max-width: none; }
-  .search { height: 42px; padding: 0 78px 0 12px; font-size: var(--fs-3); }
-  .engine-wrap { left: 4px; top: 5px; }
-  .engine { height: 32px; padding: 0 8px; }
+  .search { height: 38px; padding: 0 72px 0 8px; }
+  .engine-seg { max-width: 58%; }
+  .engine-seg button { height: 30px; padding: 0 9px; font-size: var(--fs-1); }
   .wrap { padding: var(--sp-4) var(--sp-3) var(--sp-6); }
   .toolbar { margin-bottom: 16px; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 10px; }
