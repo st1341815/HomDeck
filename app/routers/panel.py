@@ -6,7 +6,6 @@ from fastapi.responses import JSONResponse, RedirectResponse
 
 from .. import config, db, security
 from ..rendering import render
-from ..services import clock as clock_svc
 from ..services import probe, visits
 
 router = APIRouter()
@@ -26,18 +25,14 @@ def _visible_items(lan: bool) -> list[dict]:
     items = [dict(r) for r in db.all_rows("SELECT * FROM item ORDER BY sort, id")]
     out: list[dict] = []
     for it in items:
-        kind = it.get("kind") or "link"
         url = _pick_url(it, lan)
-        # 时钟卡本来就没有地址，不能跟着链接卡一起被 URL 判空筛掉
-        if kind != "clock" and not url:
+        if not url:
             continue
         name = it["name"]
         out.append(
             {
                 "id": it["id"],
                 "group_id": it["group_id"],
-                "kind": kind,
-                "clock": clock_svc.parse(it.get("config")) if kind == "clock" else None,
                 "name": name,
                 "url": url,
                 # 双地址都下发，前端可手动切换内网/外网而不必刷新页面

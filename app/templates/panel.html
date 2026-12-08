@@ -57,58 +57,6 @@
       </h2>
       <div class="grid">
         {% for it in g['items'] %}
-        {% if it.kind == 'clock' %}
-        {% set ck = it.clock %}
-        {# 时钟卡：没有地址，所以不是 <a>；走时由 panel.js 负责，服务端只出骨架 #}
-        <div class="card card--clock{% if ck.mode == 'analog' %} is-analog{% endif %}"
-             data-id="{{ it.id }}" data-name="{{ it.name }}">
-          {% if ck.mode == 'analog' %}
-          <div class="analog" role="img" aria-label="表盘时钟"
-               data-clock="analog"{% if ck.show_seconds and ck.smooth_seconds %} data-smooth="1"{% endif %}
-               style="--clock-bg-opacity: {{ (ck.bg_opacity / 100)|round(2) }}{% if ck.accent %}; --clock-accent: {{ ck.accent }}{% endif %}">
-            <svg class="analog__face" viewBox="0 0 100 100">
-              <circle class="analog__dial" cx="50" cy="50" r="47"/>
-              {# 分钟刻度跳过整点位置，否则和整点刻度重叠成一根粗线 #}
-              {% for a in range(0, 360, 6) if a % 30 != 0 %}
-              <line class="analog__tick analog__tick--minor" x1="50" x2="50" y1="6" y2="9" transform="rotate({{ a }} 50 50)"/>
-              {% endfor %}
-              {% for a in range(0, 360, 30) %}
-              <line class="analog__tick analog__tick--major" x1="50" x2="50" y1="5" y2="11" transform="rotate({{ a }} 50 50)"/>
-              {% endfor %}
-              {% if ck.show_numbers %}
-              {% for n in dial_numbers() %}
-              <text class="analog__number" x="{{ n.x }}" y="{{ n.y }}" text-anchor="middle" dominant-baseline="central">{{ n.value }}</text>
-              {% endfor %}
-              {% endif %}
-              <line class="analog__hand analog__hand--hour" data-hand="hour" x1="50" x2="50" y1="56" y2="29"/>
-              <line class="analog__hand analog__hand--minute" data-hand="minute" x1="50" x2="50" y1="56" y2="18"/>
-              {% if ck.show_seconds %}
-              <g data-hand="second">
-                <line class="analog__hand analog__hand--second" x1="50" x2="50" y1="58" y2="12"/>
-                <circle class="analog__second-dot" cx="50" cy="58" r="1.8"/>
-              </g>
-              {% endif %}
-              <circle class="analog__cap" cx="50" cy="50" r="2.4"/>
-            </svg>
-          </div>
-          {% else %}
-          <time class="clock clock--{{ ck.variant }}{% if ck.show_seconds %} clock--seconds{% endif %}"
-                data-clock="digital"{% if ck.accent %} style="--clock-accent: {{ ck.accent }}"{% endif %}>
-            <span class="clock__time">
-              <span class="clock__value" data-part="hour">--</span>
-              <span class="clock__colon">:</span>
-              <span class="clock__value" data-part="minute">--</span>
-              {% if ck.show_seconds %}
-              <span class="clock__colon">:</span>
-              <span class="clock__value" data-part="second">--</span>
-              {% endif %}
-              {% if not ck.hour24 %}<span class="clock__period" data-part="period"></span>{% endif %}
-            </span>
-            {% if ck.show_date %}<span class="clock__date" data-part="date"></span>{% endif %}
-          </time>
-          {% endif %}
-        </div>
-        {% else %}
         <a class="card" href="{{ it.url }}" target="{{ it.target }}" rel="noopener noreferrer"
            data-id="{{ it.id }}" data-name="{{ it.name }}" data-desc="{{ it.description }}"
            title="{{ it.name }}{% if it.description %} · {{ it.description }}{% endif %}">
@@ -131,7 +79,6 @@
             <span class="card-desc">{{ it.description }}</span>
           </span>
         </a>
-        {% endif %}
         {% endfor %}
       </div>
     </section>

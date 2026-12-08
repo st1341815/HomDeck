@@ -8,7 +8,6 @@
 from __future__ import annotations
 
 import logging
-import mimetypes
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -63,10 +62,6 @@ app = FastAPI(
     openapi_url=None,
     lifespan=lifespan,
 )
-
-# woff2 不在 Python 的 mimetypes 表里（3.13 才补上），不注册就会以 text/plain 发出去。
-# 浏览器对 @font-face 的 MIME 检查并不严格，但发错的类型会让 CDN/代理的压缩策略也跟着错。
-mimetypes.add_type("font/woff2", ".woff2")
 
 app.mount(
     "/static",

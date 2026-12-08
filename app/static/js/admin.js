@@ -173,15 +173,12 @@
       row.draggable = true;
       row.dataset.iid = String(it.id);
       row.dataset.idx = String(idx);
-      const isClock = it.kind === 'clock';
       row.appendChild(el('span', 'gdrag', '⠿'));
-      row.appendChild(iconNode(isClock ? (it.config.mode === 'analog' ? '🕰️' : '🕐') : it.icon));
+      row.appendChild(iconNode(it.icon));
       const meta = el('div', 'meta');
       meta.appendChild(el('div', 'iname', it.name));
       const url = it.url_lan || it.url_wan || '';
-      meta.appendChild(el('div', 'iurl', isClock
-        ? '时钟 · ' + (it.config.mode === 'analog' ? '表盘' : '数字')
-        : url));
+      meta.appendChild(el('div', 'iurl', url));
       row.appendChild(meta);
       const ops = el('div', 'ops');
       const up = el('button', 'icon-btn', '↑');
@@ -236,23 +233,10 @@
       if (o.placeholder) input.placeholder = o.placeholder;
       if (o.maxlength) input.maxLength = o.maxlength;
     }
-    // 时钟参数那些字段不进 FormData，name 传 null 时必须真的不设——
-    // 直接赋值会把 name 写成字符串 "null"，submit 时就多出一个脏字段
-    if (name) input.name = name;
+    input.name = name;
     wrap.appendChild(input);
     if (o.hint) wrap.appendChild(el('span', 'hint', o.hint));
     return wrap;
-  }
-
-  /** 复选框：.field.check 已经是横排布局（见 app.css），不用另做样式 */
-  function checkField(label, checked) {
-    const wrap = el('label', 'field check');
-    const box = el('input');
-    box.type = 'checkbox';
-    box.checked = !!checked;
-    wrap.appendChild(box);
-    wrap.appendChild(el('span', null, label));
-    return { wrap, box };
   }
 
   function openItemDialog(item) {
@@ -260,35 +244,16 @@
     dlgTitle.textContent = item ? '编辑卡片' : '新增卡片';
     dlgBody.innerHTML = '';
     const gOptions = state.groups.map((g) => [String(g.id), g.name]);
-    let kind = (item && item.kind) || 'link';
-    const cfgIn = (item && item.config) || {};
-    let clock = Object.assign({
-      mode: 'digital', variant: 'pixel', show_seconds: false, show_date: true,
-      hour24: true, accent: '', smooth_seconds: false, show_numbers: false, bg_opacity: 100,
-    }, cfgIn);
-
-    dlgBody.appendChild(field('类型', 'kind', kind, {
-      type: 'select',
-      options: [['link', '链接卡片'], ['clock', '时钟']],
-    }));
     dlgBody.appendChild(field('名称', 'name', item ? item.name : '', { maxlength: 60 }));
     dlgBody.appendChild(field('分组', 'group_id', item ? item.group_id : (state.selected || ''), { type: 'select', options: gOptions }));
-
-    /* 链接与时钟的字段各放一个盒子，切换类型只改 hidden——
-       重建 DOM 会把已经填了一半的地址和图标清空，那种「切一下就白填」很恼人。 */
-    const linkBox = el('div', 'wide field-stack');
-    const clockBox = el('div', 'wide field-stack');
-    dlgBody.appendChild(linkBox);
-    dlgBody.appendChild(clockBox);
-
     const urlLanField = field('内网地址', 'url_lan', item ? item.url_lan : '', { wide: true, placeholder: 'http://192.168.1.10:8090' });
-    linkBox.appendChild(urlLanField);
-    linkBox.appendChild(field('外网地址', 'url_wan', item ? item.url_wan : '', { wide: true, placeholder: 'https://home.example.com' }));
+    dlgBody.appendChild(urlLanField);
+    dlgBody.appendChild(field('外网地址', 'url_wan', item ? item.url_wan : '', { wide: true, placeholder: 'https://home.example.com' }));
     /* 图标：可以手填 emoji / /i/xxx.webp，也可以直接"从网址获取"。
        新增卡片时，地址填完停手 900ms 就自动抓一次——这是用户要的一步到位。 */
     const iconField = field('图标（emoji 或 /i/xxx.webp）', 'icon', item ? item.icon : '', { wide: true });
     const iconInput = iconField.querySelector('input');
-    linkBox.appendChild(iconField);
+    dlgBody.appendChild(iconField);
 
     const iconBar = el('div', 'icon-bar wide');
     const grabBtn = el('button', 'btn mini', '⤓ 从网址获取');
@@ -300,7 +265,7 @@
     iconBar.appendChild(grabBtn);
     iconBar.appendChild(iconPreview);
     iconBar.appendChild(iconStatus);
-    linkBox.appendChild(iconBar);
+    dlgBody.appendChild(iconBar);
 
     function syncPreview() {
       const v = (iconInput.value || '').trim();
@@ -393,106 +358,12 @@
       dlgBody.appendChild(grid);
     });
     picker.appendChild(pickBtn);
-    linkBox.appendChild(picker);
-    linkBox.appendChild(field('描述', 'description', item ? item.description : '', { wide: true, maxlength: 200 }));
-    linkBox.appendChild(field('打开方式', 'target', item ? item.target : '_blank', {
+    dlgBody.appendChild(picker);
+    dlgBody.appendChild(field('描述', 'description', item ? item.description : '', { wide: true, maxlength: 200 }));
+    dlgBody.appendChild(field('打开方式', 'target', item ? item.target : '_blank', {
       type: 'select',
       options: [['_blank', '新标签页'], ['_self', '当前页']],
     }));
-
-    /* ---------- 时钟参数（复刻 Atlas 的两块时钟） ---------- */
-    const modeField = field('形态', null, clock.mode, {
-      type: 'select',
-      options: [['digital', '数字钟'], ['analog', '表盘（占两列）']],
-    });
-    const modeSel = modeField.querySelector('select');
-    clockBox.appendChild(modeField);
-
-    /* 数字钟：三种字体风格，对应 Atlas 的 pixel / handwritten / jetbrains */
-    const digitalBox = el('div', 'wide field-stack');
-    const variantField = field('字体风格', null, clock.variant, {
-      type: 'select',
-      options: [
-        ['pixel', '像素（Press Start 2P）'],
-        ['handwritten', '手写（系统楷体）'],
-        ['jetbrains', '等宽（JetBrains Mono）'],
-      ],
-    });
-    digitalBox.appendChild(variantField);
-    const secDigital = checkField('显示秒', clock.show_seconds);
-    const dateDigital = checkField('显示日期', clock.show_date);
-    const hour24Digital = checkField('24 小时制', clock.hour24);
-    digitalBox.appendChild(secDigital.wrap);
-    digitalBox.appendChild(dateDigital.wrap);
-    digitalBox.appendChild(hour24Digital.wrap);
-    clockBox.appendChild(digitalBox);
-
-    /* 表盘 */
-    const analogBox = el('div', 'wide field-stack');
-    const secAnalog = checkField('显示秒针', clock.show_seconds);
-    const smoothAnalog = checkField('秒针平滑扫动', clock.smooth_seconds);
-    const numbersAnalog = checkField('显示表盘数字', clock.show_numbers);
-    analogBox.appendChild(secAnalog.wrap);
-    analogBox.appendChild(smoothAnalog.wrap);
-    analogBox.appendChild(numbersAnalog.wrap);
-    clockBox.appendChild(analogBox);
-
-    const accentField = field('强调色（秒针 / 数字，留空跟随主题）', null, clock.accent, {
-      placeholder: '#e2574c', wide: true,
-    });
-    const accentInput = accentField.querySelector('input');
-    clockBox.appendChild(accentField);
-
-    const bgField = field('表盘底色不透明度（0–100，越低越透壁纸）', null, String(clock.bg_opacity), {});
-    const bgInput = bgField.querySelector('input');
-    bgInput.type = 'number';
-    bgInput.min = '0';
-    bgInput.max = '100';
-    clockBox.appendChild(bgField);
-
-    function syncClockMode() {
-      const mode = modeSel.value;
-      digitalBox.hidden = mode !== 'digital';
-      analogBox.hidden = mode !== 'analog';
-      bgField.hidden = mode !== 'analog';
-    }
-    modeSel.addEventListener('change', syncClockMode);
-    syncClockMode();
-
-    function syncKind() {
-      linkBox.hidden = kind === 'clock';
-      clockBox.hidden = kind !== 'clock';
-      const nameInput = dlgBody.querySelector('input[name="name"]');
-      if (nameInput) {
-        nameInput.placeholder = kind === 'clock' ? '时钟（只用于搜索，不上屏）' : '';
-      }
-    }
-    const kindSel = dlgBody.querySelector('select[name="kind"]');
-    kindSel.addEventListener('change', () => {
-      kind = kindSel.value;
-      syncKind();
-    });
-    syncKind();
-
-    /* submit 时把时钟参数读出来挂在 dlg 上，dlgForm 那边只管链接字段 */
-    dlg._clockConfig = () => {
-      if (kind !== 'clock') return null;
-      const mode = modeSel.value;
-      const accent = (accentInput.value || '').trim();
-      const bg = Number(bgInput.value);
-      return {
-        mode,
-        variant: variantField.querySelector('select').value,
-        show_seconds: mode === 'analog' ? secAnalog.box.checked : secDigital.box.checked,
-        show_date: dateDigital.box.checked,
-        hour24: hour24Digital.box.checked,
-        accent,
-        smooth_seconds: smoothAnalog.box.checked,
-        show_numbers: numbersAnalog.box.checked,
-        bg_opacity: Number.isFinite(bg) ? Math.min(100, Math.max(0, bg)) : 100,
-      };
-    };
-
     dlg.showModal();
   }
 
@@ -501,13 +372,6 @@
     const fd = new FormData(dlgForm);
     const body = Object.fromEntries(fd.entries());
     body.group_id = Number(body.group_id);
-    const cfg = dlg._clockConfig ? dlg._clockConfig() : null;
-    if (cfg) {
-      body.kind = 'clock';
-      body.config = cfg;
-    } else {
-      body.kind = 'link';
-    }
     try {
       if (editing) {
         await api('PATCH', '/api/admin/items/' + editing.id, body);

@@ -31,9 +31,6 @@ CREATE TABLE IF NOT EXISTS item (
   icon        TEXT NOT NULL DEFAULT '',
   description TEXT NOT NULL DEFAULT '',
   target      TEXT NOT NULL DEFAULT '_blank',
-  -- link = 普通链接卡；clock = 时钟卡（数字 / 表盘），config 里存它的参数
-  kind        TEXT NOT NULL DEFAULT 'link',
-  config      TEXT NOT NULL DEFAULT '{}',
   sort        INTEGER NOT NULL DEFAULT 0,
   created_at  TEXT NOT NULL,
   updated_at  TEXT NOT NULL

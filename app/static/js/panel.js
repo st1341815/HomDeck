@@ -178,8 +178,7 @@
   }
 
   function visibleCards() {
-    // 只要链接卡：时钟卡没有 href，也不可聚焦，混进键盘导航会让焦点停住不动
-    return Array.from(document.querySelectorAll('a.card')).filter(
+    return Array.from(document.querySelectorAll('.card')).filter(
       (c) => !c.classList.contains('is-hidden')
     );
   }
@@ -398,112 +397,6 @@
     requestIdleCallback(loadProbe, { timeout: 1500 });
   } else {
     setTimeout(loadProbe, 400);
-  }
-
-  /* ---------- 时钟卡 ----------
-     数字钟和表盘共用一条定时器。刷新方式按「有没有人要平滑秒针」二选一：
-     有就 requestAnimationFrame，没有就对齐到下一个整秒——用 setInterval(1000)
-     会在整秒边界漂移，秒数跳得忽快忽慢，肉眼能看出来。
-     页面切到后台就停表，切回来再对一次，别让后台标签页空转。 */
-
-  const clockCards = Array.from(document.querySelectorAll('[data-clock]'));
-
-  if (clockCards.length) startClocks();
-
-  function startClocks() {
-    // 定时器变量留在闭包里：顶栏那个小时钟已经占用了 clockTimer 这个名字
-    let clockTimer = 0;
-    let clockFrame = 0;
-
-    const pad = (n) => String(n).padStart(2, '0');
-    const WEEKDAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
-    const zhDate = new Intl.DateTimeFormat('zh-CN', {
-      month: 'long', day: 'numeric', weekday: 'long',
-    });
-
-    const digital = clockCards.filter((el) => el.dataset.clock === 'digital');
-    const analog = clockCards.filter((el) => el.dataset.clock === 'analog');
-    /* 只要有一块表盘要平滑秒针，整页就走动画帧（表盘和数字钟都跟着刷）。
-       但系统开了「减少动效」就不许扫秒——这是无障碍偏好，不是偏好设置里的开关。 */
-    const reduceMotion = window.matchMedia
-      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const smooth = !reduceMotion && analog.some((el) => el.dataset.smooth === '1');
-
-    // 写进去的值先比一次：数字钟每秒要写 4 个格子，无变化就不碰 DOM
-    const painted = new WeakMap();
-    function setText(node, value) {
-      if (!node || painted.get(node) === value) return;
-      painted.set(node, value);
-      node.textContent = value;
-    }
-
-    /* 像素体和等宽体都没有中文字形，配中文日期会掉进 fallback 字体，字形直接崩。
-       Atlas 的解法是按风格分派：手写风走中文，其余走 `MM-DD SUN`。 */
-    function paintDigital(el, now) {
-      const hour = now.getHours();
-      const is12 = !!el.querySelector('[data-part="period"]');
-      setText(el.querySelector('[data-part="hour"]'), pad(is12 ? hour % 12 || 12 : hour));
-      setText(el.querySelector('[data-part="minute"]'), pad(now.getMinutes()));
-      setText(el.querySelector('[data-part="second"]'), pad(now.getSeconds()));
-      setText(el.querySelector('[data-part="period"]'), hour < 12 ? 'AM' : 'PM');
-
-      const dateEl = el.querySelector('[data-part="date"]');
-      if (dateEl) {
-        setText(
-          dateEl,
-          el.classList.contains('clock--handwritten')
-            ? zhDate.format(now)
-            : pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + ' ' + WEEKDAYS[now.getDay()],
-        );
-      }
-
-      el.dateTime = now.toISOString();
-      el.setAttribute('aria-label', now.toLocaleString('zh-CN'));
-    }
-
-    function paintAnalog(el, now) {
-      const hour = now.getHours() % 12;
-      const minute = now.getMinutes();
-      const second = smooth ? now.getSeconds() + now.getMilliseconds() / 1000 : now.getSeconds();
-      // 时针跟着分钟走、分针跟着秒走，指针才是连续推进的，不会整点猛跳一下
-      const angles = {
-        hour: hour * 30 + minute * 0.5,
-        minute: minute * 6 + now.getSeconds() * 0.1,
-        second: second * 6,
-      };
-      for (const [hand, angle] of Object.entries(angles)) {
-        const node = el.querySelector('[data-hand="' + hand + '"]');
-        if (node) node.setAttribute('transform', 'rotate(' + angle.toFixed(2) + ' 50 50)');
-      }
-    }
-
-    function paint() {
-      const now = new Date();
-      for (const el of digital) paintDigital(el, now);
-      for (const el of analog) paintAnalog(el, now);
-    }
-
-    function stop() {
-      if (clockTimer) { clearTimeout(clockTimer); clockTimer = 0; }
-      if (clockFrame) { cancelAnimationFrame(clockFrame); clockFrame = 0; }
-    }
-
-    function tick() {
-      paint();
-      if (smooth) {
-        clockFrame = requestAnimationFrame(tick);
-      } else {
-        clockTimer = setTimeout(tick, 1000 - (Date.now() % 1000));
-      }
-    }
-
-    stop();
-    tick();
-
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) stop();
-      else { stop(); tick(); }
-    });
   }
 
   /* ---------- 启动 ---------- */
