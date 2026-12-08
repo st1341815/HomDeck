@@ -816,9 +816,12 @@ body[data-theme="light"] .stage {
 /* --- 卡片网格：整卡玻璃（对标 Atlas 的形态），图标 44 + 名称/描述两行 ---
    1440 下 5 列 × ≈241px。列宽从 120 提到 212 是因为卡片从「竖条图标」变成
    「横向信息条」：icon 44 + gap 12 + 两行文字，低于 212 描述就只剩一个省略号。 */
+/* 列宽基准 152px：v0.11.0 把这里从 120 拉到 212，卡片宽度翻了近一倍而图标没动，
+   于是图标显小、右侧留一大片空。回到窄卡，让图标重新占住卡面。
+   不用固定 152px 而是 minmax(…, 1fr)：1280 容器下算出来约 162px，铺满不留右侧空档。 */
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(212px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
   gap: 14px;
 }
 
@@ -828,11 +831,11 @@ body[data-theme="light"] .stage {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 9px;
   min-width: 0;
-  min-height: 68px;
-  padding: 11px 13px;
-  border-radius: 12px;
+  min-height: 72px;
+  padding: 6px 10px;
+  border-radius: 10px;   /* 参考图实测圆角 ≈10px，12px 在窄卡上显圆 */
   border: 1px solid var(--glass-line);
   background: var(--glass);
   box-shadow: var(--glass-shadow);
@@ -844,22 +847,26 @@ body[data-theme="light"] .stage {
               box-shadow var(--t-base) var(--ease);
 }
 
+/* 图标顶掉卡高的 83%（60/72）：参考图里图标上下只留 3~4px，几乎撑满卡面。
+   图标一缩小，右侧就只剩「小图标 + 一串字」的空落感 */
 .card-icon {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 60px;
+  height: 60px;
   flex-shrink: 0;
   line-height: 1;
-  font-size: 26px;
-  border-radius: 10px;
+  /* emoji 的字号约等于它的视觉高度：参考图里图标 46~62px，
+     原来 26px 的字在 44px 框里空得像没放东西 */
+  font-size: 50px;
+  border-radius: 12px;
 }
 
 .card-icon img {
-  width: 40px;
-  height: 40px;
+  width: 56px;
+  height: 56px;
   object-fit: contain;
-  border-radius: 8px;
+  border-radius: 10px;
 }
 
 /* 光晕留在卡面上：同色扩散 + 1px 亮边 + 黑扩散，不做位移，网格里位移会互相挤 */
@@ -880,7 +887,7 @@ body[data-theme="light"] .stage {
 
 /* 首字母兜底：强调色的等宽字，跟真图标有明显区别 */
 .card-icon.is-text {
-  font: 700 22px/1 var(--mono);
+  font: 700 24px/1 var(--mono);
   color: var(--accent-text);
 }
 
@@ -920,8 +927,8 @@ body[data-theme="light"] .stage {
    连不上时直接展开文字——故障必须一眼看见，延迟可以按需再看。 */
 .card-probe {
   position: absolute;
-  top: 7px;
-  right: 9px;
+  top: 6px;
+  right: 7px;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -955,25 +962,30 @@ body[data-theme="light"] .stage {
 }
 .card:hover .card-probe[data-state="online"] .card-probe-text { display: inline; }
 
-/* 故障态常驻展开；文字列让位，长名字不会被「不可达」压住 */
-.card-probe[data-state="offline"] {
+/* 故障态：红点常驻 + 缓慢脉冲，文字只在悬停时展开。
+   窄卡（162px）里文字区只剩 72px，常驻「不可达」三个字会占掉 51px，
+   名称直接被压成「Fil…」——所以让状态靠红点和呼吸感说话，细节留给悬停。 */
+.card-probe[data-state="offline"] .card-probe-dot {
+  background: var(--red-500);
+  animation: probe-pulse 2.4s var(--ease) infinite;
+}
+.card:hover .card-probe[data-state="offline"] {
   padding: 1px 5px;
   background: rgba(127, 127, 127, .16);
 }
-.card-probe[data-state="offline"] .card-probe-dot { background: var(--red-500); }
-.card-probe[data-state="offline"] .card-probe-text { display: inline; }
+.card:hover .card-probe[data-state="offline"] .card-probe-text { display: inline; }
 
-.card.has-probe-warn .card-meta { padding-right: 46px; }
+/* 红点落在卡片右上角（y 6~20），名称文字块从 y≈18 开始，两者几乎不重叠，
+   所以不再为它预留宽度——窄卡里每一个像素都该留给名称 */
+.card.has-probe-warn .card-meta { padding-right: 12px; }
 
-/* 有文字时给名称让位，避免压住标题尾部 */
-.card.has-probe { padding-right: 13px; }
-.card.has-probe-warn .card-meta { padding-right: 46px; }
+/* 只有绿点时不占文字宽度：点本身 6px，压在 padding 里就够了 */
+.card.has-probe { padding-right: 12px; }
 
 @keyframes probe-pulse {
   50% { opacity: .3; }
 }
 
-/* 只有绿点时不占文字的宽度：把 meta 右侧留白交给 has-probe-warn 控制 */
 
 /* ---------- 8. 空状态 / 页脚 ---------- */
 .empty {
@@ -1681,14 +1693,16 @@ body[data-theme="light"] .stage {
   .wrap { padding: var(--sp-4) var(--sp-3) var(--sp-6); }
   .toolbar { margin-bottom: 16px; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 10px; }
-  .card { gap: 9px; min-height: 58px; padding: 9px 10px; }
-  .card-icon { width: 36px; height: 36px; font-size: 21px; border-radius: 9px; }
-  .card-icon img { width: 32px; height: 32px; }
-  .card-icon.is-text { font-size: var(--fs-3); }
+  /* 手机上卡片反而比桌面宽（178 vs 162），图标不能比桌面小太多，
+     否则又是同一套「图标显小」的毛病 */
+  .card { gap: 9px; min-height: 64px; padding: 6px 10px; }
+  .card-icon { width: 52px; height: 52px; font-size: 44px; border-radius: 12px; }
+  .card-icon img { width: 48px; height: 48px; }
+  .card-icon.is-text { font-size: 24px; }
   .card-name { font-size: var(--fs-2); }
   .card-desc { font-size: 11px; }
   .card-probe { top: 5px; right: 6px; }
-  .card.has-probe-warn .card-meta { padding-right: 40px; }
+  .card.has-probe-warn .card-meta { padding-right: 12px; }
   .group { margin-top: var(--sp-6); }
   .group-title { margin-bottom: 14px; }
   .group-text { font-size: var(--fs-4); }
