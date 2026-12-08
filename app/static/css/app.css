@@ -58,7 +58,11 @@
 
 /* ---------- 2. Token：语义层（深色为默认） ---------- */
 :root,
+/* auto 交给浏览器按系统偏好决定弹层深浅（light dark 是双值，Chrome 认） */
+body[data-theme="auto"] { color-scheme: light dark; }
+
 body[data-theme="dark"] {
+  color-scheme: dark;
   --bg: var(--ink-950);
   --surface: var(--ink-850);
   --surface-2: var(--ink-800);
@@ -148,6 +152,7 @@ body[data-theme="dark"] {
 }
 
 body[data-theme="light"] {
+  color-scheme: light;
   --bg: #f2f5f8;
   --surface: #ffffff;
   --surface-2: #eef1f5;
@@ -661,8 +666,8 @@ body[data-theme="light"] .stage {
 }
 
 /* 搜索栏居中：父级 flex 居中 + 自身设上限宽，窄屏自然占满 */
-/* 搜索栏居中、限宽 600。外框自己承担玻璃底和边框，里面的分段控件和输入框
-   都退成透明的——引擎按钮是「嵌在里面」，不是浮在上层盖住文字。 */
+/* 搜索栏居中、限宽 900。外框自己承担玻璃底和边框，里面的下拉和输入框
+   都退成透明的——引擎选择是「嵌在里面」，不是浮在上层盖住文字。 */
 .toolbar {
   display: flex;
   justify-content: center;
@@ -675,7 +680,7 @@ body[data-theme="light"] .stage {
   align-items: center;
   gap: 2px;
   width: 100%;
-  max-width: 600px;
+  max-width: 900px;
   padding: 4px;
   border: 1px solid var(--glass-line);
   border-radius: 12px;
@@ -690,40 +695,52 @@ body[data-theme="light"] .stage {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
-/* 引擎切换：横排分段按钮，选中项用主题色压底。
-   放不下就横向滚动，不换行——搜索条只有一行，换行会把输入框挤到下一行去。 */
-.engine-seg {
+/* 引擎切换：原生下拉。原来是一排分段按钮，引擎多于 3 个就要横向滚动，
+   选中项还可能滚出视野（为此专门写了 scrollLeft 补偿）；下拉宽度恒定，
+   选中项永远可见。
+   用原生 select 而不是自绘 listbox：移动端弹的是系统选择器（iOS 滚轮 /
+   Android 列表），自己画一个得再处理点击外部关闭、键盘导航、焦点陷阱，
+   而这是低频操作，不值当。 */
+.engine-pick {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 2px;
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 62%;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-}
-.engine-seg::-webkit-scrollbar { display: none; }
-
-.engine-seg button {
   flex: 0 0 auto;
+}
+
+.engine-select {
+  appearance: none;
+  -webkit-appearance: none;
   height: 32px;
-  padding: 0 11px;
+  max-width: 136px;
+  padding: 0 26px 0 10px;
   border: 0;
   border-radius: 8px;
   background: transparent;
   color: var(--hero-dim);
   font: 500 var(--fs-2)/1 inherit;
-  white-space: nowrap;
+  text-overflow: ellipsis;
   cursor: pointer;
+  outline: none;
   transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
-.engine-seg button:hover { background: rgba(255, 255, 255, .10); color: var(--key-title); }
-.engine-seg button[aria-checked="true"] {
-  background: color-mix(in srgb, var(--accent) 32%, transparent);
+.engine-select:hover { background: rgba(255, 255, 255, .10); color: var(--key-title); }
+.engine-select:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+/* 弹层由浏览器画，CSS 只能染到 option 的文字和底色；真正的深浅由
+   body 上的 color-scheme 决定（见 base 变量区），否则深色主题里会闪白 */
+.engine-select option {
+  background: var(--bg);
   color: var(--key-title);
+  font: 500 var(--fs-2)/1.6 inherit;
 }
-.engine-seg button:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+
+/* 自绘箭头：select 是 replaced element，吃不了 ::after，只能画在兄弟节点上 */
+.engine-caret {
+  position: absolute;
+  right: 9px;
+  pointer-events: none;
+  color: var(--hero-dim);
+}
 
 .search {
   flex: 1 1 auto;
@@ -1690,8 +1707,9 @@ body[data-theme="light"] .stage {
   .clock { margin: 26px 0 22px; gap: 8px; }
   .search-box { max-width: none; }
   .search { height: 38px; padding: 0 72px 0 8px; }
-  .engine-seg { max-width: 58%; }
-  .engine-seg button { height: 30px; padding: 0 9px; font-size: var(--fs-1); }
+  /* 手机上搜索条占满整行，下拉不能抢输入框的宽度：限到 96px，超长名字省略 */
+  .engine-select { max-width: 96px; height: 34px; padding: 0 24px 0 8px; }
+  .engine-caret { right: 8px; }
   .wrap { padding: var(--sp-4) var(--sp-3) var(--sp-6); }
   .toolbar { margin-bottom: 16px; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 10px; }

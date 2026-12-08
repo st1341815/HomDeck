@@ -44,8 +44,15 @@
 
     <div class="toolbar">
       <div class="search-box">
-        {# 引擎按钮由 panel.js 按后台配置渲染：本站固定第一位，其余是外部引擎 #}
-        <div class="engine-seg" id="engine-seg" role="radiogroup" aria-label="搜索范围"></div>
+        {# 引擎下拉由 panel.js 按后台配置渲染：本站固定第一位，其余是外部引擎。
+           option 全由 JS 生成——模板里写死会让「本站」和后台配置对不上。 #}
+        <span class="engine-pick">
+          <select id="engine-select" class="engine-select" aria-label="搜索范围"></select>
+          <svg class="engine-caret" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true" focusable="false">
+            <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"
+                  stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
         <input id="search" class="search" type="search" placeholder="搜索本站服务" autocomplete="off" spellcheck="false" aria-label="搜索">
         <span class="search-count" id="search-count" hidden></span>
       </div>
