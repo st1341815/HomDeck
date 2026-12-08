@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from .. import config, db, security
 from ..rendering import render
 from ..services import probe, visits
+from ..services import search as search_svc
 
 router = APIRouter()
 
@@ -81,6 +82,7 @@ def build_panel(ip: str) -> dict:
             "accent": db.get_setting("accent", ""),
             "probe": db.get_setting("probe_enabled", "1") == "1",
             "background": bg_name,
+            "engines": search_svc.parse(db.get_setting("search_engines", "")),
             "mask": _clamp(
                 db.get_setting("background_mask", config.BG_MASK_DEFAULT), 0.35, 0.0, 0.9
             ),

@@ -52,7 +52,7 @@ HomDeck 就这三件事，加上"代码要能自己看明白"。
 |---|---|
 | **内网免登录** | 按来源 IP 判定内网（CIDR 可配）。内网直接进，外网要求登录（可关） |
 | **双地址自动切换** | 每张卡存内网/外网两个地址，按访问来源自动选；外网地址空则回退内网 |
-| **搜索框三引擎** | `本站` / `百度` / `谷歌`，点左侧按钮切换，选择记在 localStorage。<br>本站模式即时过滤卡片；搜网页模式回车直接开新标签，`Ctrl/⌘+Enter` 不用切引擎也能搜 |
+| **搜索框多引擎** | `本站` 固定第一项，外部引擎在管理台配（名称 / 地址前缀 / 提示，最多 8 个），点左侧按钮切换，选择记在 localStorage。<br>本站模式即时过滤卡片；搜网页模式回车直接开新标签，`Ctrl/⌘+Enter` 不用切引擎也能搜。外部引擎一个都不配时切换按钮自动隐藏 |
 | **纯键盘操作** | 输入即筛选 → `↓` 进卡片 → 方向键按**网格几何**移动（不是简单上下一个）→ `Enter` 打开 → `Esc` 回搜索框 |
 | **时钟与日期** | 大号时钟，鼠标悬停显示完整日期星期 |
 | **连通性探活** | 首屏渲染完之后才去问 `/api/probe`：能连上的卡片右上角一个绿点，鼠标悬停显示延迟（`12ms`）；连不上的直接展开「超时 / 不可达」。探测从**面板所在设备**发起（纯标准库 TCP 连接，1.5 秒超时，结果缓存 20 秒），所以外网域名从家里探会失败——NAT 回环不走，属正常 |
@@ -157,7 +157,7 @@ docker logs homedeck | grep 初始密码
 | POST | `/api/admin/groups/reorder`<br>`/api/admin/items/reorder` | 排序 |
 | POST/DELETE | `/api/admin/icons[/{id}]` | 图标上传 / 删除 |
 | POST | `/api/admin/icon-from-url` | 从网址抓图标（20 次/分钟） |
-| PUT | `/api/admin/settings` | 站点名、图标、主题、主色、`lan_cidrs`、页脚、`require_login` |
+| PUT | `/api/admin/settings` | 站点名、图标、主题、主色、`lan_cidrs`、页脚、`require_login`、`search_engines`（数组，服务端规范化后存 JSON） |
 | POST | `/api/admin/password` | 改密码（≥8 位） |
 | GET | `/api/admin/backup` | 下载 zip |
 | POST | `/api/admin/restore` | 上传 zip 恢复（先自动备份旧库） |

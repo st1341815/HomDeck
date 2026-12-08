@@ -1,11 +1,13 @@
 """SQLite 访问层：标准库 sqlite3，无 ORM，SQL 全部可审计。"""
 from __future__ import annotations
 
+import json
 import sqlite3
 from datetime import datetime, timezone
 from typing import Any, Iterable, Sequence
 
 from . import config
+from .services import search as search_svc
 
 _conn: sqlite3.Connection | None = None
 
@@ -108,6 +110,10 @@ def _seed_settings(conn: sqlite3.Connection) -> None:
         "background": "",
         "background_mask": config.BG_MASK_DEFAULT,
         "background_blur": config.BG_BLUR_DEFAULT,
+        # 搜索栏的外部引擎（本站过滤是固定的第一项，不在此列）
+        "search_engines": json.dumps(
+            search_svc.DEFAULTS, ensure_ascii=False, separators=(",", ":")
+        ),
         # 对象存储备份：默认全空 + 关闭，配好之后由管理员手动打开
         "s3_endpoint": "",
         "s3_region": "us-east-1",

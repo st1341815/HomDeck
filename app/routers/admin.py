@@ -13,6 +13,7 @@ from .. import db, security
 from ..rendering import render
 from ..services import backup as backup_svc
 from ..services import favicon as favicon_svc
+from ..services import search as search_svc
 from ..services import uploads as upload_svc
 from ..services import visits
 
@@ -308,13 +309,20 @@ async def update_settings(request: Request):
     allow = {
         "site_name", "site_icon", "theme", "accent", "lan_cidrs", "footer",
         "require_login", "probe_enabled", "background_mask", "background_blur",
+        "search_engines",
     }
     for k, v in body.items():
-        if k in allow:
-            val = str(v)[:500]
-            if k == "accent" and val and not re.match(r"^#[0-9a-fA-F]{6}$", val):
-                return JSONResponse({"error": "主题色需为 #rrggbb 格式"}, status_code=400)
-            db.set_setting(k, val)
+        if k not in allow:
+            continue
+        # 引擎列表是数组，不能走下面那条 str(v)[:500]：
+        # str(list) 出来是 Python 的 repr（单引号），存进去再 json.loads 必炸
+        if k == "search_engines":
+            db.set_setting(k, search_svc.dump(v))
+            continue
+        val = str(v)[:500]
+        if k == "accent" and val and not re.match(r"^#[0-9a-fA-F]{6}$", val):
+            return JSONResponse({"error": "主题色需为 #rrggbb 格式"}, status_code=400)
+        db.set_setting(k, val)
     db.audit(user["id"], "settings.update", ",".join(body.keys()), security.client_ip(request), "")
     return {"ok": True}
 

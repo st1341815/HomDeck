@@ -12,15 +12,34 @@
      所以这个变量必须声明在引擎块之前（否则 TDZ 报错）。 */
   let query = '';
 
-  /* ---------- 搜索范围：本站 / 百度 / 谷歌 ----------
-     本站 = 过滤本页面板；百度 / 谷歌 = 回车直接开新标签搜索。
+  /* ---------- 搜索范围：本站 + 后台配的外部引擎 ----------
+     本站 = 过滤本页面板，固定第一位，不可配置；
+     外部引擎由管理台下发（#engine-data 里的 JSON），这里只负责渲染。
      选择记在 localStorage，下次进来还是上次那个。 */
 
-  const ENGINES = [
-    { id: 'local', name: '本站', hint: '过滤本页', placeholder: '搜索本站服务', url: '' },
-    { id: 'baidu', name: '百度', hint: '回车搜索', placeholder: '百度搜索…', url: 'https://www.baidu.com/s?wd=' },
-    { id: 'google', name: '谷歌', hint: '需能访问', placeholder: '谷歌搜索…', url: 'https://www.google.com/search?q=' }
-  ];
+  function loadEngines() {
+    const local = { id: 'local', name: '本站', hint: '过滤本页', placeholder: '搜索本站服务', url: '' };
+    let ext = [];
+    const node = document.getElementById('engine-data');
+    if (node) {
+      try { ext = JSON.parse(node.textContent) || []; } catch (err) { ext = []; }
+    }
+    if (!Array.isArray(ext)) ext = [];
+    // id 用 e0/e1… 而不是名字：名字是给人看的，可能重名、可能带空格和 emoji，
+    // 不适合当 localStorage 的键。改配置导致 id 漂移时 setEngine 会退回本站。
+    const list = ext
+      .filter((e) => e && e.name && e.url)
+      .map((e, i) => ({
+        id: 'e' + i,
+        name: String(e.name),
+        hint: String(e.hint || ''),
+        placeholder: String(e.name) + '搜索…',
+        url: String(e.url)
+      }));
+    return [local].concat(list);
+  }
+
+  const ENGINES = loadEngines();
   const ENGINE_KEY = 'homedeck.engine';
   const engineBtn = document.getElementById('engine-btn');
   const engineName = document.getElementById('engine-name');
@@ -95,11 +114,13 @@
     if (!input) return;
     const q = (input.value || '').trim();
     if (!q) { input.focus(); return; }
-    const target = engine.url ? engine : ENGINES[1];
-    window.open(target.url + encodeURIComponent(q), '_blank', 'noopener,noreferrer');
+    if (!engine.url) return;
+    window.open(engine.url + encodeURIComponent(q), '_blank', 'noopener,noreferrer');
   }
 
   if (engineBtn) {
+    // 后台一个外部引擎都没配：下拉里只剩「本站」，那这个按钮就是纯噪音
+    if (ENGINES.length < 2) engineBtn.hidden = true;
     renderEngineMenu();
     engineBtn.addEventListener('click', (e) => {
       e.stopPropagation();

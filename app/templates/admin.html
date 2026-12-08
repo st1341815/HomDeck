@@ -91,6 +91,16 @@
       <label class="field"><span>壁纸模糊半径 px<b id="background_blur-val"></b></span>
         <input name="background_blur" type="range" min="0" max="40" step="2">
       </label>
+      <div class="field wide engine-editor">
+        <span>首页搜索框的搜索引擎（「本站」固定第一项，不在下面配）</span>
+        <div class="engine-rows" id="engine-rows"></div>
+        <div class="engine-ops">
+          <button class="btn mini" type="button" id="engine-add">+ 添加引擎</button>
+          <button class="btn mini" type="button" id="engine-restore">恢复默认</button>
+          <span class="hint" id="engine-count"></span>
+        </div>
+        <p class="hint">地址只写到关键词前面，例如 <b>https://www.baidu.com/s?wd=</b> ，搜索时自动接上关键词。名字或地址填不全的项保存时会被丢掉。</p>
+      </div>
       <div class="form-actions wide">
         <button class="btn primary" type="submit">保存设置</button>
         <span class="ok" id="settings-ok" hidden>已保存</span>

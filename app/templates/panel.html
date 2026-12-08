@@ -12,20 +12,21 @@
   <div class="wall" aria-hidden="true"></div>
   {% endif %}
 
-  <header class="phbar">
-    <a class="phbar-brand" href="/">
-      {% if data.site.icon %}<span class="phbar-mark" aria-hidden="true">{{ data.site.icon }}</span>{% endif %}
-      <span class="phbar-name">{{ data.site.name }}</span>
+  {# 顶栏不做横幅：不铺底色、不做 sticky，logo 和入口直接浮在壁纸上跟背景同一个平面。
+     时间交给页面中间那个大时钟，这里不再重复一份。 #}
+  <header class="hdbar">
+    <a class="hdbar-brand" href="/">
+      {% if data.site.icon %}<span class="hdbar-mark" aria-hidden="true">{{ data.site.icon }}</span>{% endif %}
+      <span class="hdbar-name">{{ data.site.name }}</span>
     </a>
-    <div class="phbar-right">
+    <div class="hdbar-right">
       {% if not data.is_lan %}
-      <span class="phbar-wan" title="当前经外网访问，内网地址可能打不开">WAN</span>
+      <span class="hdbar-wan" title="当前经外网访问，内网地址可能打不开">WAN</span>
       {% endif %}
-      <time class="phbar-clock" id="clock">--:--:--</time>
       {% if user %}
-      <a class="phbar-btn" href="/admin">管理</a>
+      <a class="hdbar-btn" href="/admin">管理</a>
       {% else %}
-      <a class="phbar-btn" href="/login">登录</a>
+      <a class="hdbar-btn" href="/login">登录</a>
       {% endif %}
     </div>
   </header>
@@ -46,7 +47,7 @@
         <div class="engine-wrap">
           <button class="engine" id="engine-btn" type="button"
                   aria-haspopup="listbox" aria-expanded="false" aria-controls="engine-menu"
-                  title="切换搜索范围（本站 / 百度 / 谷歌）">
+                  title="切换搜索范围">
             <span id="engine-name">本站</span>
             <span class="engine-caret" aria-hidden="true">▾</span>
           </button>
@@ -111,5 +112,6 @@
   </footer>
 </div>
 
+<script id="engine-data" type="application/json">{{ data.site.engines|tojson }}</script>
 <script src="/static/js/panel.js?v={{ version }}" defer></script>
 {% endblock %}

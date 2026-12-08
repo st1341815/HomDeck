@@ -438,7 +438,6 @@ mark {
   --key-title: #f2f3f5;
   --hero-dim: rgba(255, 255, 255, .58);
   --title-shadow: 0 1px 4px rgba(0, 0, 0, .5);
-  --phbar-bg: rgba(14, 16, 20, .28);
   --mask-rgb: 0, 0, 0;
 }
 
@@ -451,7 +450,6 @@ body[data-theme="light"] .stage {
   --key-title: #16181c;
   --hero-dim: rgba(22, 24, 28, .58);
   --title-shadow: none;
-  --phbar-bg: rgba(250, 251, 252, .52);
   --mask-rgb: 255, 255, 255;
 }
 
@@ -465,7 +463,6 @@ body[data-theme="light"] .stage {
     --key-title: #16181c;
     --hero-dim: rgba(22, 24, 28, .58);
     --title-shadow: none;
-    --phbar-bg: rgba(250, 251, 252, .52);
     --mask-rgb: 255, 255, 255;
   }
 }
@@ -525,22 +522,20 @@ body[data-theme="light"] .stage {
 }
 
 /* --- 顶栏：48px，品牌在左，入口在右（Atlas 的 .main-header 尺寸） --- */
-.phbar {
-  position: sticky;
-  top: 0;
+/* 顶栏不是横幅：不铺底、不模糊、不 sticky，就是浮在壁纸上的两撮内容。
+   去掉背景条之后，logo 和按钮全靠 --title-shadow 压住亮壁纸——
+   阴影在浅色主题下是 none，浅色壁纸本来就该配深字，不冲突。 */
+.hdbar {
+  position: relative;
   z-index: 20;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-3);
-  height: calc(48px + env(safe-area-inset-top));
-  padding: env(safe-area-inset-top) 24px 0;
-  background: var(--phbar-bg);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  padding: calc(env(safe-area-inset-top) + 18px) 24px 0;
 }
 
-.phbar-brand {
+.hdbar-brand {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -550,9 +545,9 @@ body[data-theme="light"] .stage {
   text-shadow: var(--title-shadow);
 }
 
-.phbar-mark { font-size: 18px; line-height: 1; }
+.hdbar-mark { font-size: 18px; line-height: 1; }
 
-.phbar-name {
+.hdbar-name {
   font-size: var(--fs-4);
   font-weight: 600;
   letter-spacing: .01em;
@@ -561,23 +556,14 @@ body[data-theme="light"] .stage {
   text-overflow: ellipsis;
 }
 
-.phbar-right {
+.hdbar-right {
   display: flex;
   align-items: center;
   gap: 10px;
   flex-shrink: 0;
 }
 
-.phbar-clock {
-  font: 500 var(--fs-2)/1 var(--mono);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: .04em;
-  color: var(--hero-dim);
-  white-space: nowrap;
-  text-shadow: var(--title-shadow);
-}
-
-.phbar-btn {
+.hdbar-btn {
   display: inline-flex;
   align-items: center;
   height: 30px;
@@ -592,11 +578,11 @@ body[data-theme="light"] .stage {
   transition: background var(--t-fast) var(--ease),
               border-color var(--t-fast) var(--ease);
 }
-.phbar-btn:hover { background: var(--glass-hover); border-color: var(--glass-line-hover); }
-.phbar-btn:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.hdbar-btn:hover { background: var(--glass-hover); border-color: var(--glass-line-hover); }
+.hdbar-btn:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 
 /* WAN 告警：手机 + 蜂窝是唯一会出现它的场景，任何时候都不隐藏 */
-.phbar-wan {
+.hdbar-wan {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -674,14 +660,20 @@ body[data-theme="light"] .stage {
   white-space: nowrap;
 }
 
-.toolbar { margin-bottom: 22px; }
+/* 搜索栏居中：父级 flex 居中 + 自身设上限宽，窄屏自然占满 */
+.toolbar {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 26px;
+}
 
 /* --- 搜索：一条窄工具栏，不再占满整屏（Atlas 把搜索做成卡片，这里保留常驻输入框） --- */
 .search-box {
   position: relative;
   display: flex;
   align-items: center;
-  max-width: 380px;
+  width: 100%;
+  max-width: 460px;
 }
 
 .search {
@@ -1369,6 +1361,18 @@ body[data-theme="light"] .stage {
 .form-grid .wide { grid-column: 1 / -1; }
 .form-actions { display: flex; align-items: center; gap: var(--sp-3); }
 
+/* ---------- 搜索引擎编辑器（设置页） ----------
+   一行 = 名称 / 提示 / 地址前缀 / 删除。桌面端横向铺开，窄了自动换行——
+   这里用 flex-wrap 而不是 grid，是因为地址前缀那格长度差很大，
+   换行比按比例切列好使。 */
+.engine-rows { display: flex; flex-direction: column; gap: var(--sp-2); }
+.engine-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.engine-row .er-name { flex: 0 1 120px; }
+.engine-row .er-hint { flex: 0 1 140px; }
+.engine-row .er-url { flex: 1 1 240px; min-width: 0; }
+.engine-row .er-del { flex: 0 0 auto; }
+.engine-ops { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+
 /* ---------- 首页壁纸（设置页） ---------- */
 .bg-box {
   display: grid;
@@ -1698,9 +1702,8 @@ body[data-theme="light"] .stage {
     background: var(--danger);
   }
   /* 手机端首页：顶栏收窄、搜索占满一行、卡片两列；顶栏时钟让位给「管理」按钮 */
-  .phbar { padding-left: var(--sp-3); padding-right: var(--sp-3); gap: var(--sp-2); }
-  .phbar-name { font-size: var(--fs-3); }
-  .phbar-clock { display: none; }
+  .hdbar { padding-left: var(--sp-3); padding-right: var(--sp-3); gap: var(--sp-2); }
+  .hdbar-name { font-size: var(--fs-3); }
   .clock { margin: 26px 0 22px; gap: 8px; }
   .search-box { max-width: none; }
   .search { height: 42px; padding: 0 78px 0 12px; font-size: var(--fs-3); }

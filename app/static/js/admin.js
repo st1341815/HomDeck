@@ -572,6 +572,120 @@
       if (input) input.value = v;
     });
     paintRanges();
+    renderEngines();
+  }
+
+  /* ---------- 搜索引擎编辑器 ----------
+     存的是 JSON 字符串，渲染成一行行的输入框。改完点「保存设置」一起提交，
+     所以在 submit 里再读回成数组塞进 body。 */
+
+  const ENGINES_MAX = 8;
+  const ENGINE_PRESETS = [
+    { name: '百度', url: 'https://www.baidu.com/s?wd=', hint: '回车搜索' },
+    { name: '谷歌', url: 'https://www.google.com/search?q=', hint: '需能访问' }
+  ];
+
+  function readEngines() {
+    const raw = state.settings.search_engines;
+    if (Array.isArray(raw)) return raw;
+    try {
+      const parsed = JSON.parse(raw || '[]');
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (err) {
+      return [];
+    }
+  }
+
+  function engineRow(item) {
+    const row = document.createElement('div');
+    row.className = 'engine-row';
+
+    const name = document.createElement('input');
+    name.type = 'text';
+    name.className = 'er-name';
+    name.maxLength = 20;
+    name.placeholder = '名称';
+    name.value = item.name || '';
+
+    const hint = document.createElement('input');
+    hint.type = 'text';
+    hint.className = 'er-hint';
+    hint.maxLength = 20;
+    hint.placeholder = '提示（可空）';
+    hint.value = item.hint || '';
+
+    const url = document.createElement('input');
+    url.type = 'text';
+    url.className = 'er-url';
+    url.maxLength = 500;
+    url.placeholder = 'https://www.baidu.com/s?wd=';
+    url.value = item.url || '';
+
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'btn mini danger er-del';
+    del.textContent = '删除';
+    del.addEventListener('click', () => {
+      row.remove();
+      paintEngineCount();
+    });
+
+    row.appendChild(name);
+    row.appendChild(hint);
+    row.appendChild(url);
+    row.appendChild(del);
+    return row;
+  }
+
+  function paintEngineCount() {
+    const box = document.getElementById('engine-rows');
+    const out = document.getElementById('engine-count');
+    const n = box ? box.children.length : 0;
+    if (out) {
+      out.textContent = n >= ENGINES_MAX ? '最多 ' + ENGINES_MAX + ' 个，已满' : n + ' / ' + ENGINES_MAX;
+    }
+    const add = document.getElementById('engine-add');
+    if (add) add.disabled = n >= ENGINES_MAX;
+  }
+
+  function renderEngines(list) {
+    const box = document.getElementById('engine-rows');
+    if (!box) return;
+    box.textContent = '';
+    (list || readEngines()).forEach((item) => {
+      box.appendChild(engineRow(item));
+    });
+    paintEngineCount();
+  }
+
+  function collectEngines() {
+    const box = document.getElementById('engine-rows');
+    if (!box) return [];
+    return Array.prototype.map.call(box.children, (row) => ({
+      name: (row.querySelector('.er-name').value || '').trim(),
+      hint: (row.querySelector('.er-hint').value || '').trim(),
+      url: (row.querySelector('.er-url').value || '').trim()
+    })).filter((e) => e.name && e.url);
+  }
+
+  const engineAdd = document.getElementById('engine-add');
+  if (engineAdd) {
+    engineAdd.addEventListener('click', () => {
+      const box = document.getElementById('engine-rows');
+      if (!box || box.children.length >= ENGINES_MAX) return;
+      box.appendChild(engineRow({ name: '', url: '', hint: '' }));
+      paintEngineCount();
+      const last = box.lastElementChild;
+      if (last) last.querySelector('.er-name').focus();
+    });
+  }
+
+  const engineRestore = document.getElementById('engine-restore');
+  if (engineRestore) {
+    engineRestore.addEventListener('click', () => {
+      if (!confirm('把搜索引擎恢复成「百度 + 谷歌」？改完还要点保存设置才会生效。')) return;
+      renderEngines(ENGINE_PRESETS.map((e) => ({ ...e })));
+    });
   }
 
   /* 滑块旁边的数值：拖的时候实时跟手，加载时也要先把初始值画出来 */
@@ -592,6 +706,8 @@
     e.preventDefault();
     const fd = new FormData(e.target);
     const body = Object.fromEntries(fd.entries());
+    // 引擎列表不是 input，得单独拼进来；后端认 JSON 字符串也认数组
+    body.search_engines = collectEngines();
     try {
       await api('PUT', '/api/admin/settings', body);
       const ok = document.getElementById('settings-ok');
