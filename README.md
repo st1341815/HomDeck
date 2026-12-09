@@ -4,11 +4,11 @@
 
 内网访问自动免登录，外网访问自动用外网地址，卡片图标填个网址就能抓回来。
 
-![深色](docs/v070-dark.png)
+![深色](docs/v015-home-dark.webp)
 
 <p align="center"><sub>深色（上图）· 浅色（下图）· 同一份数据、同一套 DOM，只切 CSS 变量</sub></p>
 
-![浅色](docs/v070-light.png)
+![浅色](docs/v015-home-light.webp)
 
 ---
 
@@ -70,7 +70,7 @@ HomDeck 就这三件事，加上"代码要能自己看明白"。
 - **操作日志**：谁在什么时候改了什么，落 `audit` 表
 - **改密码**：argon2id
 
-![管理台](docs/v070-admin.png)
+![管理台](docs/v015-admin.webp)
 
 ---
 
@@ -125,7 +125,7 @@ docker logs homedeck | grep 初始密码
 
 这是 v0.7.0 加的能力，也是日常最省事的一步。
 
-![从网址抓图标](docs/v070-icon.png)
+![从网址抓图标](docs/v015-icon.webp)
 
 - 「内网地址」填完**停手 900ms，图标自己就来了**——不用点按钮，不用截图，不用找 favicon。
 - 抓取顺序：`apple-touch-icon` → 尺寸最大的 `rel=icon` → `og:image` / `twitter:image` → `/favicon.ico`。
