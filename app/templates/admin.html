@@ -161,15 +161,27 @@
         </select>
       </label>
       <div class="bg-box wide">
-        <div class="bg-thumb"><img id="bg-preview" alt="" hidden><span id="bg-empty">未设置</span></div>
+        <div class="bg-lib">
+          <div class="bg-grid" id="bg-grid"></div>
+          <p class="hint" id="bg-empty">还没有壁纸，首页用纯渐变兜底。</p>
+        </div>
         <div class="bg-side">
           <div class="bg-ops">
-            <label class="btn primary upload">选择图片<input type="file" id="bg-file" accept="image/png,image/jpeg,image/webp" hidden></label>
-            <button class="btn" type="button" id="bg-clear" hidden>清除壁纸</button>
+            <label class="btn primary upload">添加壁纸<input type="file" id="bg-file" accept="image/png,image/jpeg,image/webp" multiple hidden></label>
+            <button class="btn" type="button" id="bg-clear" hidden>清空壁纸库</button>
           </div>
-          <p class="hint">PNG / JPEG / WebP，≤ 8 MB，自动转 2560px 宽的 WebP。铺满首页背景，卡片区半透明压在上面；上面两个滑块调遮罩和模糊，改完点「保存设置」生效。</p>
+          <p class="hint">PNG / JPEG / WebP，单张 ≤ 8 MB，自动转 2560px 宽 WebP，可一次选多张。左上角数字是轮播顺序，用 ↖ ↘ 调整；下面是遮罩/模糊滑块，改完点「保存设置」生效。</p>
         </div>
       </div>
+      <label class="field"><span>壁纸轮播</span>
+        <select name="background_rotate">
+          <option value="1">开（多张时自动切换）</option>
+          <option value="0">关（只显示第一张）</option>
+        </select>
+      </label>
+      <label class="field"><span>轮播间隔（秒）<b id="background_interval-val"></b></span>
+        <input name="background_interval" type="range" min="5" max="300" step="5">
+      </label>
       <label class="field"><span>壁纸遮罩强度（越大前景越清楚）<b id="background_mask-val"></b></span>
         <input name="background_mask" type="range" min="0" max="0.9" step="0.05">
       </label>

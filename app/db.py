@@ -69,7 +69,31 @@ def _migrate(conn: sqlite3.Connection) -> None:
     conn.execute(
         "CREATE UNIQUE INDEX IF NOT EXISTS ux_icon_sha ON icon(sha) WHERE sha IS NOT NULL"
     )
+    _migrate_backgrounds(conn)
     conn.commit()
+
+
+def _migrate_backgrounds(conn: sqlite3.Connection) -> None:
+    """v0.15 及以前壁纸只有一张，文件名存在 setting.background。
+
+    v0.16 换成壁纸库（多张轮播），老库第一次升级时把那一张登记进 background 表，
+    用户升级后不会突然发现壁纸没了。幂等：表里已经有记录就什么都不做。
+    """
+    used = conn.execute("SELECT COUNT(*) FROM background").fetchone()[0]
+    if used:
+        return
+    row = conn.execute("SELECT value FROM setting WHERE key='background'").fetchone()
+    name = (row["value"] if row else "") or ""
+    if not name.startswith("wall-") or "/" in name or ".." in name:
+        return
+    path = config.BG_DIR / name
+    if not path.is_file():
+        return
+    conn.execute(
+        "INSERT INTO background(path, name, bytes, sort, created_at) VALUES (?,?,?,?,?)",
+        (name, "旧壁纸", path.stat().st_size, 10, utcnow()),
+    )
+    print("[HomDeck] 迁移：旧壁纸已登记进壁纸库", flush=True)
 
 
 def _seed_admin(conn: sqlite3.Connection) -> None:
@@ -110,6 +134,9 @@ def _seed_settings(conn: sqlite3.Connection) -> None:
         "background": "",
         "background_mask": config.BG_MASK_DEFAULT,
         "background_blur": config.BG_BLUR_DEFAULT,
+        # 壁纸轮播：多张时按间隔自动换；关掉就固定显示第一张
+        "background_rotate": "1",
+        "background_interval": str(config.BG_INTERVAL_DEFAULT),
         # 搜索栏的外部引擎（本站过滤是固定的第一项，不在此列）
         "search_engines": json.dumps(
             search_svc.DEFAULTS, ensure_ascii=False, separators=(",", ":")

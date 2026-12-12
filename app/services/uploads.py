@@ -166,15 +166,17 @@ def list_icons() -> list[dict]:
     ]
 
 
-# ---------- 背景图 ----------
+# ---------- 背景图（壁纸库） ----------
+#
+# v0.16 起壁纸是「库」：一张或多张，按 sort 顺序在首页轮播。
+# setting.background 仍保留，但语义收窄成「第一张」——面板兜底渲染和备份提示
+# 还在读它，改动面越小越好。真值以 background 表为准。
 
-def save_background(raw: bytes, name: str = "") -> dict:
-    """存壁纸。每次上传换一个新文件名，旧文件直接删掉。
+BG_NAME_MAX = 80
 
-    不做内容去重：壁纸只会有一张在用，去重反而要维护一条没有调用方的记录。
-    换名字是为了让浏览器缓存自动失效——`/bg/wall.webp?v=` 这种写法一旦漏改
-    就会出现「明明换了壁纸，只有无痕窗口能看见」的诡异问题。
-    """
+
+def _decode_bg(raw: bytes) -> tuple[bytes, int, int]:
+    """校验 + 转 webp，返回 (字节, 宽, 高)。壁纸没有透明需求，转 RGB 后小一半。"""
     if not raw:
         raise UploadError("文件为空")
     if len(raw) > config.MAX_BG_BYTES:
@@ -189,7 +191,6 @@ def save_background(raw: bytes, name: str = "") -> dict:
     if img.format not in config.ALLOWED_IMAGE_FORMATS:
         raise UploadError(f"不支持的图片格式：{img.format}")
 
-    # 壁纸没有透明需求，转 RGB 后 webp 能小一半
     if img.mode not in ("RGB", "L"):
         img = img.convert("RGB")
     side = config.BG_MAX_SIDE
@@ -198,28 +199,98 @@ def save_background(raw: bytes, name: str = "") -> dict:
 
     buf = io.BytesIO()
     img.save(buf, "WEBP", quality=85, method=6)
-    data = buf.getvalue()
+    return buf.getvalue(), img.width, img.height
+
+
+def list_backgrounds() -> list[dict]:
+    """按轮播顺序返回壁纸库。"""
+    rows = db.all_rows("SELECT * FROM background ORDER BY sort, id")
+    return [
+        {
+            "id": r["id"],
+            "path": r["path"],
+            "url": f"/bg/{r['path']}",
+            "name": r["name"],
+            "bytes": r["bytes"],
+        }
+        for r in rows
+    ]
+
+
+def _sync_background_setting() -> None:
+    """把 setting.background 同步成库里的第一张（没有就是空串）。"""
+    first = db.one("SELECT path FROM background ORDER BY sort, id LIMIT 1")
+    db.set_setting("background", first["path"] if first else "")
+
+
+def save_background(raw: bytes, name: str = "") -> dict:
+    """往壁纸库里加一张。文件名每次随机，浏览器缓存自然失效。
+
+    不做内容去重：壁纸是用户自己挑的，同一张想放两次（配合不同顺序）也该允许，
+    去重反而要维护一条没有调用方的引用计数。
+    """
+    data, width, height = _decode_bg(raw)
 
     config.BG_DIR.mkdir(parents=True, exist_ok=True)
-    old = db.get_setting("background", "")
     filename = f"wall-{token_hex(6)}.webp"
     (config.BG_DIR / filename).write_bytes(data)
-    db.set_setting("background", filename)
-    _remove_bg_file(old)
+
+    nxt = (db.scalar("SELECT COALESCE(MAX(sort), 0) FROM background") or 0) + 10
+    label = (name or "wallpaper").rsplit("/", 1)[-1][:BG_NAME_MAX]
+    cur = db.run(
+        "INSERT INTO background(path, name, bytes, sort, created_at) VALUES (?,?,?,?,?)",
+        (filename, label, len(data), nxt, db.utcnow()),
+    )
+    _sync_background_setting()
 
     return {
+        "id": cur.lastrowid,
         "background": filename,
         "url": f"/bg/{filename}",
         "bytes": len(data),
-        "width": img.width,
-        "height": img.height,
-        "original": (name or "wallpaper").rsplit("/", 1)[-1][:80],
+        "width": width,
+        "height": height,
+        "original": label,
+        "count": db.scalar("SELECT COUNT(*) FROM background") or 0,
     }
 
 
-def delete_background() -> None:
-    _remove_bg_file(db.get_setting("background", ""))
-    db.set_setting("background", "")
+def delete_background(bg_id: int) -> dict:
+    """删一张。文件只在命名符合本程序产物时才删（_remove_bg_file 里把关）。"""
+    row = db.one("SELECT * FROM background WHERE id=?", (bg_id,))
+    if not row:
+        raise UploadError("壁纸不存在")
+    db.run("DELETE FROM background WHERE id=?", (bg_id,))
+    _remove_bg_file(row["path"])
+    _sync_background_setting()
+    return {"deleted": row["path"], "count": db.scalar("SELECT COUNT(*) FROM background") or 0}
+
+
+def clear_backgrounds() -> dict:
+    """清空壁纸库，首页回到纯渐变兜底。"""
+    rows = db.all_rows("SELECT path FROM background")
+    for r in rows:
+        _remove_bg_file(r["path"])
+    db.run("DELETE FROM background")
+    _sync_background_setting()
+    return {"removed": len(rows)}
+
+
+def move_background(bg_id: int, delta: int) -> dict:
+    """上移/下移一位。整表重排成 10/20/30…，不依赖原 sort 的间距是否连续。"""
+    rows = [dict(r) for r in db.all_rows("SELECT id FROM background ORDER BY sort, id")]
+    ids = [r["id"] for r in rows]
+    if bg_id not in ids:
+        raise UploadError("壁纸不存在")
+    i = ids.index(bg_id)
+    j = i + (1 if delta > 0 else -1)
+    if j < 0 or j >= len(ids):
+        return {"moved": False, "index": i}
+    ids[i], ids[j] = ids[j], ids[i]
+    for n, bid in enumerate(ids):
+        db.run("UPDATE background SET sort=? WHERE id=?", ((n + 1) * 10, bid))
+    _sync_background_setting()
+    return {"moved": True, "index": j}
 
 
 def _remove_bg_file(filename: str) -> None:

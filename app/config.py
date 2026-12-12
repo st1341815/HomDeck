@@ -10,7 +10,7 @@ ICON_DIR = DATA_DIR / "icons"
 DB_PATH = DATA_DIR / "app.db"
 SCHEMA_PATH = BASE_DIR / "schema.sql"
 
-VERSION = "0.15.0"
+VERSION = "0.16.0"
 
 # 会话签名密钥：优先环境变量，其次持久化到 data/secret.key
 SECRET_KEY = os.environ.get("HOMEDECK_SECRET", "")
@@ -39,6 +39,13 @@ BG_MAX_SIDE = 2560
 # 遮罩与模糊的默认值：遮罩压暗壁纸保证前景文字可读，模糊让壁纸退到后面去
 BG_MASK_DEFAULT = "0.35"
 BG_BLUR_DEFAULT = "10"
+# 壁纸轮播：多张时每隔 N 秒交叉淡入下一张。上限 10 分钟，
+# 再长就不叫轮播了；下限 5 秒，再短眼睛来不及看清。
+BG_INTERVAL_DEFAULT = 30
+BG_INTERVAL_MIN = 5
+BG_INTERVAL_MAX = 600
+# 交叉淡入时长，由前端 CSS 变量 --wall-fade 消费
+BG_FADE_SEC = 1.4
 
 # 限流
 LOGIN_LIMIT_PER_MIN = 5

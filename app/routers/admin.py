@@ -9,7 +9,7 @@ from typing import Optional
 from fastapi import APIRouter, File, Request, UploadFile
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from .. import db, security
+from .. import config, db, security
 from ..rendering import render
 from ..services import backup as backup_svc
 from ..services import favicon as favicon_svc
@@ -51,6 +51,7 @@ def overview(request: Request):
         "groups": groups,
         "items": items,
         "icons": upload_svc.list_icons(),
+        "backgrounds": upload_svc.list_backgrounds(),
         "settings": {r["key"]: r["value"] for r in db.all_rows("SELECT * FROM setting")},
         "audit": [dict(r) for r in db.all_rows("SELECT * FROM audit ORDER BY id DESC LIMIT 50")],
     }
@@ -278,10 +279,17 @@ def delete_icon(icon_id: int, request: Request):
     return {"ok": True}
 
 
-# ---------- 背景图 ----------
+# ---------- 背景图（壁纸库） ----------
+
+@router.get("/api/admin/backgrounds")
+def list_backgrounds(request: Request):
+    security.require_admin(request)
+    return {"backgrounds": upload_svc.list_backgrounds()}
+
 
 @router.post("/api/admin/background")
 async def upload_background(request: Request, file: UploadFile = File(...)):
+    """往壁纸库里追加一张（多张时首页按设置轮播）。"""
     user = _guard(request, "write")
     raw = await file.read()
     try:
@@ -292,12 +300,43 @@ async def upload_background(request: Request, file: UploadFile = File(...)):
     return {"ok": True, **meta}
 
 
-@router.delete("/api/admin/background")
-def delete_background(request: Request):
+@router.delete("/api/admin/backgrounds/{bg_id}")
+def delete_background(bg_id: int, request: Request):
     user = _guard(request, "write")
-    upload_svc.delete_background()
-    db.audit(user["id"], "background.delete", "", security.client_ip(request), "")
-    return {"ok": True}
+    try:
+        res = upload_svc.delete_background(bg_id)
+    except upload_svc.UploadError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=404)
+    db.audit(user["id"], "background.delete", res["deleted"], security.client_ip(request), "")
+    return {"ok": True, **res}
+
+
+@router.post("/api/admin/backgrounds/{bg_id}/move")
+async def move_background(bg_id: int, request: Request):
+    """轮播顺序：delta=-1 上移，+1 下移。"""
+    _guard(request, "write")
+    body = await request.json()
+    try:
+        delta = -1 if int(body.get("delta", 0)) < 0 else 1
+    except (TypeError, ValueError):
+        delta = 1
+    try:
+        res = upload_svc.move_background(bg_id, delta)
+    except upload_svc.UploadError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=404)
+    return {"ok": True, **res}
+
+
+@router.delete("/api/admin/background")
+def clear_backgrounds(request: Request):
+    """清空壁纸库（原来的「清除壁纸」语义，一次删干净）。"""
+    user = _guard(request, "write")
+    res = upload_svc.clear_backgrounds()
+    db.audit(
+        user["id"], "background.clear", f"removed={res['removed']}",
+        security.client_ip(request), "",
+    )
+    return {"ok": True, **res}
 
 
 # ---------- 设置 / 密码 ----------
@@ -309,6 +348,7 @@ async def update_settings(request: Request):
     allow = {
         "site_name", "site_icon", "theme", "accent", "lan_cidrs", "footer",
         "require_login", "probe_enabled", "background_mask", "background_blur",
+        "background_rotate", "background_interval",
         "search_engines",
     }
     for k, v in body.items():
@@ -318,6 +358,17 @@ async def update_settings(request: Request):
         # str(list) 出来是 Python 的 repr（单引号），存进去再 json.loads 必炸
         if k == "search_engines":
             db.set_setting(k, search_svc.dump(v))
+            continue
+        if k == "background_interval":
+            try:
+                secs = int(float(v))
+            except (TypeError, ValueError):
+                return JSONResponse({"error": "轮播间隔必须是数字（秒）"}, status_code=400)
+            secs = max(config.BG_INTERVAL_MIN, min(config.BG_INTERVAL_MAX, secs))
+            db.set_setting(k, str(secs))
+            continue
+        if k == "background_rotate":
+            db.set_setting(k, "1" if str(v) in ("1", "true", "on") else "0")
             continue
         val = str(v)[:500]
         if k == "accent" and val and not re.match(r"^#[0-9a-fA-F]{6}$", val):

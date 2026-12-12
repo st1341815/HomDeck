@@ -1,4 +1,4 @@
-"""全站备份与恢复：zip 只含 app.db + icons/，不含密钥以外的任何东西。
+"""全站备份与恢复：zip 含 app.db + icons/ + bg/，不含密钥以外的任何东西。
 
 两种落地方式：
 1. 本地下载（浏览器直接拉 zip）；
@@ -68,6 +68,11 @@ def export_zip() -> bytes:
             for f in sorted(config.ICON_DIR.iterdir()):
                 if f.is_file():
                     zf.write(f, f"icons/{f.name}")
+        # 壁纸库：v0.16 起可能有多张，漏了它们恢复出来的首页就只剩渐变兜底
+        if config.BG_DIR.exists():
+            for f in sorted(config.BG_DIR.iterdir()):
+                if f.is_file():
+                    zf.write(f, f"bg/{f.name}")
     buf.seek(0)
     return buf.read()
 
@@ -117,6 +122,16 @@ def restore_zip(raw: bytes) -> int:
     for n in names:
         if n.startswith("icons/") and not n.endswith("/"):
             target = config.ICON_DIR / Path(n).name
+            with zf.open(n) as src, open(target, "wb") as dst:
+                shutil.copyfileobj(src, dst)
+
+    # 壁纸同理：先清空再落盘，免得旧库里没有的图留在目录里变成孤儿文件
+    if config.BG_DIR.exists():
+        shutil.rmtree(config.BG_DIR)
+    config.BG_DIR.mkdir(parents=True, exist_ok=True)
+    for n in names:
+        if n.startswith("bg/") and not n.endswith("/"):
+            target = config.BG_DIR / Path(n).name
             with zf.open(n) as src, open(target, "wb") as dst:
                 shutil.copyfileobj(src, dst)
 

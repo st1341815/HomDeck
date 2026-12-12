@@ -520,6 +520,18 @@ body[data-theme="light"] .stage {
   filter: blur(var(--wall-blur, 10px));
 }
 
+/* 轮播：两层壁纸叠在一起，靠 opacity 交叉淡入。
+   fade 时长比「间隔」短得多，所以永远是一张在淡出、另一张已铺好，不会闪白。
+   z-index 都在 -2，DOM 里靠后的那层在上面，切换时正好盖住前一张。 */
+.wall-layer {
+  opacity: 0;
+  transition: opacity var(--wall-fade, 1.4s) ease-in-out;
+}
+.wall-layer.is-on { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .wall-layer { transition: none; }
+}
+
 /* 照片上不要噪点和网格，直接盖遮罩：压暗（深色）或压亮（浅色），强度可调 */
 .wall-image::before { content: none; }
 
@@ -1408,7 +1420,7 @@ body[data-theme="light"] .stage {
 /* ---------- 首页壁纸（设置页） ---------- */
 .bg-box {
   display: grid;
-  grid-template-columns: 168px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 232px;
   gap: var(--sp-4);
   align-items: start;
   padding: var(--sp-3);
@@ -1416,19 +1428,62 @@ body[data-theme="light"] .stage {
   border-radius: var(--r-2);
   background: var(--bg);
 }
-.bg-thumb {
+.bg-lib { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.bg-lib .hint { margin: 0; }
+.bg-grid {
   display: grid;
-  place-items: center;
-  aspect-ratio: 16 / 10;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: var(--sp-2);
+}
+.bg-tile {
+  position: relative;
+  border: 1px solid var(--line);
   border-radius: var(--r-1);
   overflow: hidden;
   background: var(--surface);
-  border: 1px solid var(--line);
-  color: var(--fg-faint);
-  font-size: var(--fs-2);
+}
+.bg-tile img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+}
+/* 序号胶囊：轮播顺序一眼可见，配合下排的上移/下移按钮调整 */
+.bg-tile .bg-idx {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, .55);
+  color: #fff;
+  font-size: var(--fs-1);
+  line-height: 1.5;
   white-space: nowrap;
 }
-.bg-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.bg-tile .bg-tile-ops {
+  position: absolute;
+  inset: auto 0 0 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+  padding: 4px;
+  background: linear-gradient(transparent, rgba(0, 0, 0, .6));
+}
+.bg-tile .bg-tile-ops button {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, .16);
+  color: #fff;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+.bg-tile .bg-tile-ops button:hover { background: rgba(255, 255, 255, .32); }
+.bg-tile .bg-tile-ops button:disabled { opacity: .3; cursor: default; }
 .bg-side { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
 .bg-ops { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .bg-ops .busy { opacity: .55; pointer-events: none; }
@@ -1718,7 +1773,6 @@ body[data-theme="light"] .stage {
   .pane-grid { grid-template-columns: 1fr; }
   .form-grid { grid-template-columns: 1fr; }
   .bg-box { grid-template-columns: 1fr; }
-  .bg-thumb { max-width: 240px; }
   .search { width: 150px; }
   .search:focus { width: 180px; }
   /* 手机上一行 8 个会挤成一撮，退回自适应 */

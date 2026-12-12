@@ -4,10 +4,19 @@
 
 {% block body %}
 {# 遮罩强度与模糊半径走 CSS 变量：换壁纸时只改 style，不动样式表 #}
-<div class="stage" style="--wall-mask: {{ data.site.mask }}; --wall-blur: {{ data.site.blur }}px;">
+<div class="stage"
+     data-bg-rotate="{{ '1' if data.site.rotate else '0' }}"
+     data-bg-interval="{{ data.site.interval }}"
+     style="--wall-mask: {{ data.site.mask }}; --wall-blur: {{ data.site.blur }}px;">
 
-  {% if data.site.background %}
-  <div class="wall wall-image" style="background-image: url('/bg/{{ data.site.background }}')" aria-hidden="true"></div>
+  {% if data.site.backgrounds %}
+  {# 壁纸轮播：两层叠着，JS 把下一张铺到背后那层再交叉淡入。
+     没有 JS / 关掉轮播时只有第一层带 is-on，看到的仍是静态壁纸。 #}
+  <div class="wall wall-image wall-layer is-on" data-wall="0"
+       style="background-image: url('/bg/{{ data.site.backgrounds[0] }}')" aria-hidden="true"></div>
+  {% if data.site.backgrounds|length > 1 %}
+  <div class="wall wall-image wall-layer" data-wall="1" aria-hidden="true"></div>
+  {% endif %}
   {% else %}
   <div class="wall" aria-hidden="true"></div>
   {% endif %}
@@ -121,5 +130,8 @@
 </div>
 
 <script id="engine-data" type="application/json">{{ data.site.engines|tojson }}</script>
+<script id="bg-data" type="application/json">{{ data.site.backgrounds|tojson }}</script>
+{# wallpaper.js 必须在 panel.js 之前：defer 按文档顺序执行，后者启动时要调 HDWall #}
+<script src="/static/js/wallpaper.js?v={{ version }}" defer></script>
 <script src="/static/js/panel.js?v={{ version }}" defer></script>
 {% endblock %}

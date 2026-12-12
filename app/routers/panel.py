@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 
 from .. import config, db, security
 from ..rendering import render
-from ..services import probe, visits
+from ..services import probe, uploads as upload_svc, visits
 from ..services import search as search_svc
 
 router = APIRouter()
@@ -68,10 +68,15 @@ def build_panel(ip: str) -> dict:
         cards = by_group.get(g["id"], [])
         out.append({"id": g["id"], "name": g["name"], "icon": g["icon"], "items": cards})
 
-    bg_name = db.get_setting("background", "")
-    # 只认本程序产出的文件名，防止把 setting 里塞进来的路径当成图片发出去
-    if "/" in bg_name or ".." in bg_name or not bg_name.startswith("wall-"):
-        bg_name = ""
+    # 壁纸库：按轮播顺序下发全部文件名，首页由 panel.js 交叉淡入。
+    # 只认本程序产出的文件名，防止把 setting/表里塞进来的路径当成图片发出去。
+    backgrounds: list[str] = []
+    for b in upload_svc.list_backgrounds():
+        path = b["path"]
+        if "/" in path or ".." in path or not path.startswith("wall-"):
+            continue
+        backgrounds.append(path)
+    bg_name = backgrounds[0] if backgrounds else ""
 
     return {
         "site": {
@@ -82,6 +87,16 @@ def build_panel(ip: str) -> dict:
             "accent": db.get_setting("accent", ""),
             "probe": db.get_setting("probe_enabled", "1") == "1",
             "background": bg_name,
+            "backgrounds": backgrounds,
+            "rotate": db.get_setting("background_rotate", "1") == "1",
+            "interval": int(
+                _clamp(
+                    db.get_setting("background_interval", str(config.BG_INTERVAL_DEFAULT)),
+                    float(config.BG_INTERVAL_DEFAULT),
+                    float(config.BG_INTERVAL_MIN),
+                    float(config.BG_INTERVAL_MAX),
+                )
+            ),
             "engines": search_svc.parse(db.get_setting("search_engines", "")),
             "mask": _clamp(
                 db.get_setting("background_mask", config.BG_MASK_DEFAULT), 0.35, 0.0, 0.9

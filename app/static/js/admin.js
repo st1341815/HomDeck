@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const state = { groups: [], items: [], icons: [], settings: {}, selected: null };
+  const state = { groups: [], items: [], icons: [], backgrounds: [], settings: {}, selected: null };
 
   /* ---------- 基础工具 ---------- */
 
@@ -52,6 +52,7 @@
     state.groups = data.groups;
     state.items = data.items;
     state.icons = data.icons;
+    state.backgrounds = data.backgrounds || [];
     state.settings = data.settings;
     if (state.selected === null && state.groups.length) state.selected = state.groups[0].id;
     renderGroups();
@@ -505,57 +506,106 @@
     }
   });
 
-  /* ---------- 首页壁纸 ---------- */
+  /* ---------- 首页壁纸库 ---------- */
 
   function renderBackground() {
-    const img = document.getElementById('bg-preview');
+    const grid = document.getElementById('bg-grid');
     const empty = document.getElementById('bg-empty');
     const clear = document.getElementById('bg-clear');
-    const name = state.settings.background || '';
-    if (name) {
-      img.src = '/bg/' + name;
-      img.hidden = false;
-      empty.hidden = true;
-      clear.hidden = false;
-    } else {
-      img.removeAttribute('src');
-      img.hidden = true;
-      empty.hidden = false;
-      clear.hidden = true;
+    const list = state.backgrounds || [];
+    grid.innerHTML = '';
+    empty.hidden = list.length > 0;
+    clear.hidden = list.length === 0;
+
+    list.forEach((bg, i) => {
+      const tile = el('div', 'bg-tile');
+      const img = el('img');
+      img.src = bg.url;
+      img.alt = bg.name || '';
+      img.loading = 'lazy';
+      tile.appendChild(img);
+      // 序号 = 轮播顺序，比拖拽直观，也省掉一套拖拽实现
+      tile.appendChild(el('span', 'bg-idx', String(i + 1)));
+
+      const ops = el('span', 'bg-tile-ops');
+      const up = el('button', null, '\u2196');
+      up.type = 'button';
+      up.title = '前移一位';
+      up.disabled = i === 0;
+      up.addEventListener('click', () => moveBackground(bg, -1));
+      const down = el('button', null, '\u2198');
+      down.type = 'button';
+      down.title = '后移一位';
+      down.disabled = i === list.length - 1;
+      down.addEventListener('click', () => moveBackground(bg, 1));
+      const del = el('button', null, '\u2715');
+      del.type = 'button';
+      del.title = '删除这张';
+      del.addEventListener('click', () => removeBackground(bg));
+      [up, down, del].forEach((b) => ops.appendChild(b));
+      tile.appendChild(ops);
+      grid.appendChild(tile);
+    });
+  }
+
+  async function moveBackground(bg, delta) {
+    try {
+      await api('POST', '/api/admin/backgrounds/' + bg.id + '/move', { delta });
+      await load();
+    } catch (ex) {
+      alert(ex.message);
+    }
+  }
+
+  async function removeBackground(bg) {
+    if (!confirm('删除这张壁纸？文件会一起删掉，其余壁纸不受影响。')) return;
+    try {
+      await api('DELETE', '/api/admin/backgrounds/' + bg.id);
+      await load();
+    } catch (ex) {
+      alert(ex.message);
     }
   }
 
   const bgFile = document.getElementById('bg-file');
 
+  // 支持多选：一张一张传，单张失败不影响其余，最后统一报错
   bgFile.addEventListener('change', async (e) => {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
-    if (file.size > 8 * 1024 * 1024) {
-      alert('图片不能超过 8 MB，先压一下再传。');
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    const tooBig = files.find((f) => f.size > 8 * 1024 * 1024);
+    if (tooBig) {
+      alert('「' + tooBig.name + '」超过 8 MB，先压一下再传。');
       e.target.value = '';
       return;
     }
     const label = bgFile.parentElement;
     const txt = label.firstChild;
     const old = txt.nodeValue;
-    txt.nodeValue = '上传中…';
     label.classList.add('busy');
-    const fd = new FormData();
-    fd.append('file', file);
+    const failed = [];
     try {
-      await api('POST', '/api/admin/background', fd);
-      await load();
-    } catch (ex) {
-      alert(ex.message);
+      for (let i = 0; i < files.length; i += 1) {
+        txt.nodeValue = files.length > 1 ? '上传中 ' + (i + 1) + '/' + files.length + '…' : '上传中…';
+        const fd = new FormData();
+        fd.append('file', files[i]);
+        try {
+          await api('POST', '/api/admin/background', fd);
+        } catch (ex) {
+          failed.push(files[i].name + '：' + ex.message);
+        }
+      }
     } finally {
       txt.nodeValue = old;
       label.classList.remove('busy');
       e.target.value = '';
+      await load();
     }
+    if (failed.length) alert('有 ' + failed.length + ' 张没传上去：\n' + failed.join('\n'));
   });
 
   document.getElementById('bg-clear').addEventListener('click', async () => {
-    if (!confirm('清除后会删掉壁纸文件，首页回到纯色背景。继续？')) return;
+    if (!confirm('清空壁纸库？所有壁纸文件都会被删掉，首页回到纯色背景。')) return;
     try {
       await api('DELETE', '/api/admin/background');
       await load();

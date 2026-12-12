@@ -47,6 +47,17 @@ CREATE TABLE IF NOT EXISTS icon (
   created_at TEXT NOT NULL
 );
 
+-- 首页壁纸库：一张或多张，按 sort 顺序轮播。
+-- path 是 data/bg/ 下的文件名（wall-xxxx.webp），setting.background 只存第一张做兼容。
+CREATE TABLE IF NOT EXISTS background (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  path       TEXT NOT NULL UNIQUE,
+  name       TEXT NOT NULL DEFAULT '',
+  bytes      INTEGER NOT NULL DEFAULT 0,
+  sort       INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS setting (
   key   TEXT PRIMARY KEY,
   value TEXT NOT NULL

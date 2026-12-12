@@ -424,8 +424,17 @@
     setTimeout(loadProbe, 400);
   }
 
+  /* ---------- 壁纸轮播 ----------
+     逻辑在 wallpaper.js：两层交叉淡入，只有一张图/关掉开关时它自己会退出。 */
+
+  function initWallpaper() {
+    if (!window.HDWall) return;
+    window.HDWall.init(document.querySelector('.stage'));
+  }
+
   /* ---------- 启动 ---------- */
 
+  initWallpaper();
   applyFilter();
 
   // 图标加载失败时退回首字母，不显示裂图
