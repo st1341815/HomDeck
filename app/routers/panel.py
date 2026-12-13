@@ -1,6 +1,8 @@
 """公开面板：内网免登录可看，可选要求登录。"""
 from __future__ import annotations
 
+import random
+
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
 
@@ -76,6 +78,13 @@ def build_panel(ip: str) -> dict:
         if "/" in path or ".." in path or not path.startswith("wall-"):
             continue
         backgrounds.append(path)
+    # 每次打开随机挑一张当起点，之后按库顺序往后轮播（顺序 = 管理台里的序号）。
+    # 随机放在服务端而不是前端「先显示第一张再淡入到随机那张」，是为了首屏不闪一下第一张；
+    # rotate 关掉时固定第一张——关轮播本来就是为了固定看同一张。
+    rotate = db.get_setting("background_rotate", "1") == "1"
+    if rotate and len(backgrounds) > 1:
+        start = random.randrange(len(backgrounds))
+        backgrounds = backgrounds[start:] + backgrounds[:start]
     bg_name = backgrounds[0] if backgrounds else ""
 
     return {
@@ -88,7 +97,7 @@ def build_panel(ip: str) -> dict:
             "probe": db.get_setting("probe_enabled", "1") == "1",
             "background": bg_name,
             "backgrounds": backgrounds,
-            "rotate": db.get_setting("background_rotate", "1") == "1",
+            "rotate": rotate,
             "interval": int(
                 _clamp(
                     db.get_setting("background_interval", str(config.BG_INTERVAL_DEFAULT)),
