@@ -21,7 +21,12 @@
     }
     const res = await fetch(url, opt);
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || data.detail || '请求失败(' + res.status + ')');
+    if (!res.ok) {
+      // 状态码要带着走：批量上传遇到 429 需要自动退避重试，而不是直接判失败
+      const err = new Error(data.error || data.detail || '请求失败(' + res.status + ')');
+      err.status = res.status;
+      throw err;
+    }
     return data;
   }
 
@@ -567,32 +572,55 @@
     }
   }
 
+  const MAX_BG_FILE = 8 * 1024 * 1024;
+
+  // 一次传一张；撞上写限流（429）就等 3 秒重试，最多 3 次。
+  // 服务端上传额度已经放到 600/分钟，这里纯粹是双保险：
+  // 万一别的标签页也在传，不该让用户重选 90 张。
+  async function uploadBgOne(file, onWait) {
+    for (let attempt = 0; ; attempt += 1) {
+      const fd = new FormData();
+      fd.append('file', file);
+      try {
+        await api('POST', '/api/admin/background', fd);
+        return;
+      } catch (ex) {
+        if (ex.status !== 429 || attempt >= 3) throw ex;
+        onWait(attempt + 1);
+        await new Promise((r) => setTimeout(r, 3000));
+      }
+    }
+  }
+
   const bgFile = document.getElementById('bg-file');
 
-  // 支持多选：一张一张传，单张失败不影响其余，最后统一报错
+  // 支持多选：一张一张串行传，单张失败不影响其余，最后统一报错。
+  // 超 8 MB 的只跳过那一张——原来是整批拒绝，90 张里混一张超大图就全白传了。
   bgFile.addEventListener('change', async (e) => {
     const files = Array.from(e.target.files || []);
     if (!files.length) return;
-    const tooBig = files.find((f) => f.size > 8 * 1024 * 1024);
-    if (tooBig) {
-      alert('「' + tooBig.name + '」超过 8 MB，先压一下再传。');
-      e.target.value = '';
-      return;
-    }
     const label = bgFile.parentElement;
     const txt = label.firstChild;
     const old = txt.nodeValue;
     label.classList.add('busy');
     const failed = [];
+    let done = 0;
     try {
       for (let i = 0; i < files.length; i += 1) {
-        txt.nodeValue = files.length > 1 ? '上传中 ' + (i + 1) + '/' + files.length + '…' : '上传中…';
-        const fd = new FormData();
-        fd.append('file', files[i]);
+        const file = files[i];
+        const tag = files.length > 1 ? '（' + (i + 1) + '/' + files.length + '）' : '';
+        if (file.size > MAX_BG_FILE) {
+          failed.push(file.name + '：超过 8 MB，已跳过');
+          continue;
+        }
+        txt.nodeValue = '上传中…' + tag;
         try {
-          await api('POST', '/api/admin/background', fd);
+          await uploadBgOne(file, (n) => {
+            txt.nodeValue = '触发限流，3 秒后重试第 ' + n + ' 次…' + tag;
+          });
+          done += 1;
         } catch (ex) {
-          failed.push(files[i].name + '：' + ex.message);
+          failed.push(file.name + '：' + ex.message);
         }
       }
     } finally {
@@ -601,7 +629,12 @@
       e.target.value = '';
       await load();
     }
-    if (failed.length) alert('有 ' + failed.length + ' 张没传上去：\n' + failed.join('\n'));
+    if (failed.length) {
+      alert(
+        (done ? '成功 ' + done + ' 张，' : '') +
+        '以下 ' + failed.length + ' 张没传上去：\n' + failed.join('\n')
+      );
+    }
   });
 
   document.getElementById('bg-clear').addEventListener('click', async () => {

@@ -20,11 +20,27 @@ from ..services import visits
 router = APIRouter()
 
 
-def _guard(request: Request, action: Optional[str] = None) -> dict:
+# 批量上传（壁纸 / 图标）一次可能几十张，用默认的 60 次/分钟会把自己人卡住：
+# 前端串行上传，每张解码 0.5~1 秒，90 张正好踩到 60/分钟的线，第 61 张开始 429。
+# 上传接口单独给 600/分钟（每秒 10 张，仍远高于实际解码速度），其余写操作保持 60。
+UPLOAD_LIMIT_PER_MIN = 600
+
+
+def _guard(
+    request: Request,
+    action: Optional[str] = None,
+    limit: int = 60,
+    bucket: str = "write",
+) -> dict:
+    """鉴权 + CSRF + 写限流。
+
+    限流桶按用途分开（bucket）：批量上传 90 张会产生 90 次请求，如果和「建分组」
+    共用一个桶，传完壁纸后一分钟内所有其它写操作都会被误伤。
+    """
     user = security.require_admin(request)
     security.check_csrf(request)
     if action:
-        security.rate_limit(f"write:{user['id']}", 60)
+        security.rate_limit(f"{bucket}:{user['id']}", limit)
     return user
 
 
@@ -239,7 +255,8 @@ async def icon_from_url(request: Request):
 
 @router.post("/api/admin/icons")
 async def upload_icon(request: Request, file: UploadFile = File(...)):
-    user = _guard(request, "write")
+    # 批量传图标和批量传壁纸一样会撞上写限流，走同一个放宽后的额度
+    user = _guard(request, "write", UPLOAD_LIMIT_PER_MIN, "upload")
     raw = await file.read()
     try:
         meta = upload_svc.save_icon(raw, file.filename or "icon")
@@ -290,7 +307,8 @@ def list_backgrounds(request: Request):
 @router.post("/api/admin/background")
 async def upload_background(request: Request, file: UploadFile = File(...)):
     """往壁纸库里追加一张（多张时首页按设置轮播）。"""
-    user = _guard(request, "write")
+    # 一次选 90 张要发 90 次请求，用默认 60/分钟会在第 61 张开始 429
+    user = _guard(request, "write", UPLOAD_LIMIT_PER_MIN, "upload")
     raw = await file.read()
     try:
         meta = upload_svc.save_background(raw, file.filename or "wallpaper")
