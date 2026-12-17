@@ -28,6 +28,12 @@
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
           "Liberation Mono", monospace;
 
+  /* 农历专用字体栈：字面名「律书」放最前（装了同名/fork 字体就命中），
+     其后是隶书全家族名（LiSu / 隶书 / STLiti / 华文隶书），最后回退中文字体。
+     这些系统字体版权各自归厂商，不打包分发；设备没装就自然落到后面的栈。 */
+  --lunar-font: "律书", "LiSu", "隶书", "STLiti", "华文隶书",
+                "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+
   /* 尺寸尺度：4px 基准 */
   --sp-1: 4px;
   --sp-2: 8px;
@@ -672,29 +678,10 @@ body[data-theme="light"] .stage {
 
 .clock__colon { opacity: .45; }
 
-/* 日期 + 农历同一行：两个字体栈不同，不能塞进一个 span；窄屏放不下时整格换行，
-   不允许在「丙午年」「十月十四」中间折开（中文 nowrap 是硬规矩）。 */
-.clock__date-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: .2em .5em;
-  max-width: 100%;
-}
-
-.clock__date {
-  font-size: clamp(15px, 1.8vw, 20px);
-  font-weight: 400;
-  line-height: 1;
-  letter-spacing: .12em;
-  opacity: .62;
-  white-space: nowrap;
-}
-
-/* 农历走中文字体栈：JetBrains Mono 没有中文字形，混排会掉进 fallback 且字距错乱 */
+/* 农历在时间正上方：.clock 是 flex column + align-items center，直接当第一格即可居中。
+   字体栈与时间、日期都不同（等宽拉丁 vs 中文），独立成格，中文字面不折行。 */
 .clock__lunar {
-  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  font-family: var(--lunar-font);
   font-size: clamp(14px, 1.7vw, 19px);
   font-weight: 400;
   line-height: 1;
@@ -705,10 +692,13 @@ body[data-theme="light"] .stage {
 
 .clock__lunar[hidden] { display: none; }
 
-.clock__lunar::before {
-  content: "·";
-  margin-right: .5em;
-  opacity: .8;
+.clock__date {
+  font-size: clamp(15px, 1.8vw, 20px);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: .12em;
+  opacity: .62;
+  white-space: nowrap;
 }
 
 /* 搜索栏居中：父级 flex 居中 + 自身设上限宽，窄屏自然占满 */
