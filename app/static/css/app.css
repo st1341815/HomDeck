@@ -28,10 +28,9 @@
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
           "Liberation Mono", monospace;
 
-  /* 农历专用字体栈：字面名「律书」放最前（装了同名/fork 字体就命中），
-     其后是隶书全家族名（LiSu / 隶书 / STLiti / 华文隶书），最后回退中文字体。
-     这些系统字体版权各自归厂商，不打包分发；设备没装就自然落到后面的栈。 */
-  --lunar-font: "律书", "LiSu", "隶书", "STLiti", "华文隶书",
+  /* 农历专用字体栈：隶书家族（Windows 的 LiSu / 隶书，华文隶书 STLiti），
+     设备都没装就回退到中文系统字体。厂商字体各自归属，不打包分发。 */
+  --lunar-font: "LiSu", "隶书", "STLiti", "华文隶书",
                 "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
 
   /* 尺寸尺度：4px 基准 */
