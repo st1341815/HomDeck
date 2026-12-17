@@ -672,6 +672,17 @@ body[data-theme="light"] .stage {
 
 .clock__colon { opacity: .45; }
 
+/* 日期 + 农历同一行：两个字体栈不同，不能塞进一个 span；窄屏放不下时整格换行，
+   不允许在「丙午年」「十月十四」中间折开（中文 nowrap 是硬规矩）。 */
+.clock__date-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: .2em .5em;
+  max-width: 100%;
+}
+
 .clock__date {
   font-size: clamp(15px, 1.8vw, 20px);
   font-weight: 400;
@@ -679,6 +690,25 @@ body[data-theme="light"] .stage {
   letter-spacing: .12em;
   opacity: .62;
   white-space: nowrap;
+}
+
+/* 农历走中文字体栈：JetBrains Mono 没有中文字形，混排会掉进 fallback 且字距错乱 */
+.clock__lunar {
+  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  font-size: clamp(14px, 1.7vw, 19px);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: .08em;
+  opacity: .55;
+  white-space: nowrap;
+}
+
+.clock__lunar[hidden] { display: none; }
+
+.clock__lunar::before {
+  content: "·";
+  margin-right: .5em;
+  opacity: .8;
 }
 
 /* 搜索栏居中：父级 flex 居中 + 自身设上限宽，窄屏自然占满 */

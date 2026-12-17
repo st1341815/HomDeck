@@ -331,9 +331,51 @@
         minute: heroEl.querySelector('[data-part="minute"]'),
         second: heroEl.querySelector('[data-part="second"]'),
         date: heroEl.querySelector('[data-part="date"]'),
+        lunar: heroEl.querySelector('[data-part="lunar"]'),
       }
     : null;
   const WEEKDAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+
+  /* ---------- 农历 ----------
+     用浏览器内置的 ICU 中国历（Intl ca-chinese），不内置 1900-2100 农历数据表：
+     那是死数据，边界年还得手改。不支持的内核（老 WebView / 无 ICU 构建）有两种表现：
+     抛 RangeError，或者静默退回公历——退回公历时 formatToParts 里没有 yearName。
+     两种情况都当「没有农历」处理：隐藏那一格，日期照常显示。 */
+  const LUNAR_DAY_CN = '一二三四五六七八九';
+  const lunarFmt = (() => {
+    try {
+      const fmt = new Intl.DateTimeFormat('zh-CN-u-ca-chinese', {
+        year: 'numeric', month: 'long', day: 'numeric'
+      });
+      const usable = fmt.formatToParts(new Date()).some((p) => p.type === 'yearName');
+      return usable ? fmt : null;
+    } catch (err) {
+      return null;
+    }
+  })();
+
+  function lunarDayName(day) {
+    if (day === 10) return '初十';
+    if (day === 20) return '二十';
+    if (day === 30) return '三十';
+    if (day < 10) return '初' + LUNAR_DAY_CN.charAt(day - 1);
+    if (day < 20) return '十' + LUNAR_DAY_CN.charAt(day - 11);
+    return '廿' + LUNAR_DAY_CN.charAt(day - 21);
+  }
+
+  // 返回「农历丙午年十月十四」；parts 不齐返回空串（当作算不出来）
+  function lunarText(now) {
+    const parts = {};
+    lunarFmt.formatToParts(now).forEach((p) => {
+      if (p.type !== 'literal') parts[p.type] = p.value;
+    });
+    const day = parseInt(String(parts.day || '').replace(/\D/g, ''), 10);
+    if (!parts.yearName || !parts.month || !day) return '';
+    return '农历' + parts.yearName + '年' + parts.month + lunarDayName(day);
+  }
+
+  // 农历一天只变一次：用 YYYY-M-D 当键，跨天才重算；失败不记键，下一秒再试
+  let lunarKey = '';
 
   let clockTimer = 0;
 
@@ -359,8 +401,21 @@
       put(heroParts.hour, pad(now.getHours()));
       put(heroParts.minute, pad(now.getMinutes()));
       put(heroParts.second, pad(now.getSeconds()));
-      // 日期用 ASCII（MM-DD TUE）：JetBrains Mono 没有中文字形，配中文会掉进 fallback 字体
-      put(heroParts.date, pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + ' ' + WEEKDAYS[now.getDay()]);
+      // 日期用 ASCII（YYYY-MM-DD TUE）：JetBrains Mono 没有中文字形，
+      // 农历另放一格，走中文字体栈（见 .clock__lunar）
+      put(heroParts.date, now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' +
+        pad(now.getDate()) + ' ' + WEEKDAYS[now.getDay()]);
+      if (heroParts.lunar && lunarFmt) {
+        const key = now.getFullYear() + '-' + (now.getMonth() + 1) + '-' + now.getDate();
+        if (key !== lunarKey) {
+          const text = lunarText(now);
+          if (text) {
+            put(heroParts.lunar, text);
+            heroParts.lunar.hidden = false;
+            lunarKey = key;
+          }
+        }
+      }
       heroEl.dateTime = now.toISOString();
       heroEl.setAttribute('aria-label', now.toLocaleString('zh-CN'));
     }
