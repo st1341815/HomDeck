@@ -28,13 +28,14 @@
     if (node) {
       try { names = JSON.parse(node.textContent) || []; } catch (err) { names = []; }
     }
-    // 一张都不用轮播；关掉开关、系统要求减少动效时同理，保持模板的静态壁纸
+    // 一张都不用轮播，保持模板的静态壁纸
     if (!Array.isArray(names) || names.length < 2) return null;
     if (layers.length < 2) return null;
-    if (root.dataset.bgRotate !== '1') return null;
+    // 自动轮播的开关：关掉轮播或系统要求减少动效时不自动换，
+    // 但控制句柄仍然返回——首页的「切换背景」按钮要能手动翻。
     const reduce = typeof window !== 'undefined' && window.matchMedia
       && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduce) return null;
+    const auto = root.dataset.bgRotate === '1' && !reduce;
 
     const urls = names.map((n) => '/bg/' + encodeURIComponent(n));
     const secs = Math.max(5, parseInt(root.dataset.bgInterval, 10) || 30);
@@ -70,7 +71,7 @@
     }
 
     function start() {
-      if (timer) return;
+      if (!auto || timer) return;
       timer = setIntervalFn(step, secs * 1000);
     }
 
@@ -78,13 +79,30 @@
       if (timer) { clearIntervalFn(timer); timer = null; }
     }
 
+    // 手动切下一张：顺序循环；自动轮播开着时重新计时，
+    // 避免刚点完马上又被定时器切走。
+    function next() {
+      step();
+      if (auto && timer) { stop(); start(); }
+    }
+
     // 切到后台标签页就停：省电，回来也不会一次跳好几张
     doc.addEventListener('visibilitychange', () => {
+      if (!auto) return;
       if (doc.hidden) stop(); else start();
     });
 
     start();
-    return { step: step, start: start, stop: stop, secs: secs, urls: urls };
+    return {
+      step: step,
+      next: next,
+      start: start,
+      stop: stop,
+      secs: secs,
+      urls: urls,
+      auto: auto,
+      index: () => idx,
+    };
   }
 
   if (typeof window !== 'undefined') window.HDWall = { init: init };

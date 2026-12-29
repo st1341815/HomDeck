@@ -607,6 +607,33 @@ body[data-theme="light"] .stage {
 .hdbar-btn:hover { background: var(--glass-hover); border-color: var(--glass-line-hover); }
 .hdbar-btn:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 
+/* 手动切背景：只有图标、默认几乎透明（.34），hover / focus 才浮出玻璃底。
+   不隐藏——它得能被发现；也不抢眼——它不是顶栏的主操作。 */
+.hdbar-bg {
+  justify-content: center;
+  width: 30px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--key-title);
+  opacity: .34;
+  cursor: pointer;
+  transition: opacity var(--t-fast) var(--ease),
+              background var(--t-fast) var(--ease),
+              border-color var(--t-fast) var(--ease);
+}
+.hdbar-bg:hover {
+  opacity: .95;
+  background: var(--glass);
+  border-color: var(--glass-line);
+}
+.hdbar-bg:focus-visible { opacity: 1; }
+.hdbar-bg:active { opacity: .7; }
+/* 触屏没有 hover：稍微提高底透明度，保证看得见、点得到 */
+@media (hover: none) {
+  .hdbar-bg { opacity: .55; }
+}
+
 /* WAN 告警：手机 + 蜂窝是唯一会出现它的场景，任何时候都不隐藏 */
 .hdbar-wan {
   display: inline-flex;

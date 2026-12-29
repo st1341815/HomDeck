@@ -32,6 +32,20 @@
       {% if not data.is_lan %}
       <span class="hdbar-wan" title="当前经外网访问，内网地址可能打不开">WAN</span>
       {% endif %}
+      {% if data.site.backgrounds|length > 1 %}
+      {# 手动切背景：壁纸库有多张时才出现。视觉上压到几乎透明，靠 hover / focus 变实，
+         不抢顶栏「管理」的注意力，但一直在右上角同一个位置，找得到。 #}
+      <button class="hdbar-btn hdbar-bg" id="bg-next" type="button"
+              title="切换背景（下一张）" aria-label="切换到下一张背景图片">
+        <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+          <rect x="1.6" y="2.6" width="12.8" height="10.8" rx="2"
+                fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <circle cx="5.4" cy="6.1" r="1.2" fill="currentColor"/>
+          <path d="M2.4 11.6l3.3-3.1 2.6 2.4 2.2-1.9 3.1 2.8" fill="none"
+                stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+      {% endif %}
       {% if user %}
       <a class="hdbar-btn" href="/admin">管理</a>
       {% else %}

@@ -480,11 +480,23 @@
   }
 
   /* ---------- 壁纸轮播 ----------
-     逻辑在 wallpaper.js：两层交叉淡入，只有一张图/关掉开关时它自己会退出。 */
+     逻辑在 wallpaper.js：两层交叉淡入，只有一张图时它自己会退出。
+     关掉自动轮播时仍然返回句柄，右上角的按钮可以手动切下一张。 */
 
   function initWallpaper() {
     if (!window.HDWall) return;
-    window.HDWall.init(document.querySelector('.stage'));
+    const wall = window.HDWall.init(document.querySelector('.stage'));
+    const btn = document.getElementById('bg-next');
+    if (!wall || !btn) return;
+
+    const label = () => {
+      btn.title = '切换背景（' + (wall.index() + 1) + '/' + wall.urls.length + '）';
+    };
+    label();
+    btn.addEventListener('click', () => {
+      wall.next();
+      label();
+    });
   }
 
   /* ---------- 启动 ---------- */

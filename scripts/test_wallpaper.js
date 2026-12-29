@@ -50,7 +50,7 @@ function harness(opts) {
     addEventListener: () => {},
     hidden: false,
   };
-  const timers = { timeouts: [] };
+  const timers = { timeouts: [], intervals: [] };
   const ctx = { window: {}, console, JSON, Array, Math, parseInt, clearInterval, setInterval };
   vm.runInNewContext(SRC, ctx);
 
@@ -64,7 +64,7 @@ function harness(opts) {
     },
     {
       doc: docs,
-      setInterval: () => 1,
+      setInterval: (fn) => { timers.intervals.push(fn); return timers.intervals.length; },
       clearInterval: () => {},
       setTimeout: (fn) => { timers.timeouts.push(fn); return timers.timeouts.length; },
     }
@@ -122,12 +122,30 @@ console.log('壁纸轮播');
 // 4. 关掉轮播 / 只有一张 / 间隔过小
 {
   const off = harness({ rotate: '0' });
-  check('关掉轮播不启动', off.result === null);
+  check('关掉轮播仍返回手动句柄', !!off.result);
+  check('关掉轮播不自动计时', off.result && off.result.auto === false && off.timers.intervals.length === 0,
+    off.timers.intervals.length);
+  off.result.next();
+  check('关掉轮播也能手动切下一张',
+    off.layers[1].style.backgroundImage === 'url("/bg/wall-b.webp")',
+    off.layers[1].style.backgroundImage);
+  check('手动切换后下标前进', off.result.index() === 1, off.result.index());
+
   const one = harness({ names: ['wall-a.webp'] });
   check('只有一张不启动', one.result === null);
   const tiny = harness({ interval: '1' });
   check('间隔夹到 5 秒下限', tiny.result && tiny.result.secs === 5,
     tiny.result && tiny.result.secs);
+}
+
+// 5. 自动轮播开着时手动切：重新计时，避免刚点完就被定时器切走
+{
+  const { result, layers, timers } = harness();
+  check('自动轮播启动一次计时', timers.intervals.length === 1, timers.intervals.length);
+  result.next();
+  check('手动切换后重新计时', timers.intervals.length === 2, timers.intervals.length);
+  check('手动切换换了图', layers[1].style.backgroundImage === 'url("/bg/wall-b.webp")',
+    layers[1].style.backgroundImage);
 }
 
 console.log(failed ? '\n失败 ' + failed + ' 项' : '\n全部通过');
