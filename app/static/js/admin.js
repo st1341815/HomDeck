@@ -65,6 +65,8 @@
     renderIcons();
     renderBackground();
     fillSettings();
+    fillWallpaper();
+    renderEngines();
     renderAudit(data.audit);
     syncBadges();
   }
@@ -655,12 +657,21 @@
       const input = f.querySelector('[name="' + k + '"]');
       if (input) input.value = v;
     });
+  }
+
+  // 壁纸设置是独立页面：字段仍存在同一张 setting 表里，只是表单换了 id
+  function fillWallpaper() {
+    const f = document.getElementById('wallpaper-form');
+    if (!f) return;
+    Object.entries(state.settings).forEach(([k, v]) => {
+      const input = f.querySelector('[name="' + k + '"]');
+      if (input) input.value = v;
+    });
     paintRanges();
-    renderEngines();
   }
 
   /* ---------- 搜索引擎编辑器 ----------
-     存的是 JSON 字符串，渲染成一行行的输入框。改完点「保存设置」一起提交，
+     存的是 JSON 字符串，渲染成一行行的输入框。改完点「保存搜索引擎」提交，
      所以在 submit 里再读回成数组塞进 body。 */
 
   const ENGINES_MAX = 8;
@@ -767,20 +778,20 @@
   const engineRestore = document.getElementById('engine-restore');
   if (engineRestore) {
     engineRestore.addEventListener('click', () => {
-      if (!confirm('把搜索引擎恢复成「百度 + 谷歌」？改完还要点保存设置才会生效。')) return;
+      if (!confirm('把搜索引擎恢复成「百度 + 谷歌」？改完还要点「保存搜索引擎」才会生效。')) return;
       renderEngines(ENGINE_PRESETS.map((e) => ({ ...e })));
     });
   }
 
   /* 滑块旁边的数值：拖的时候实时跟手，加载时也要先把初始值画出来 */
   function paintRanges() {
-    document.querySelectorAll('#settings-form input[type="range"]').forEach((input) => {
+    document.querySelectorAll('#wallpaper-form input[type="range"]').forEach((input) => {
       const out = document.getElementById(input.name + '-val');
       if (out) out.textContent = input.value;
     });
   }
 
-  document.getElementById('settings-form').addEventListener('input', (e) => {
+  document.getElementById('wallpaper-form').addEventListener('input', (e) => {
     if (e.target.type !== 'range') return;
     const out = document.getElementById(e.target.name + '-val');
     if (out) out.textContent = e.target.value;
@@ -790,11 +801,39 @@
     e.preventDefault();
     const fd = new FormData(e.target);
     const body = Object.fromEntries(fd.entries());
-    // 引擎列表不是 input，得单独拼进来；后端认 JSON 字符串也认数组
-    body.search_engines = collectEngines();
     try {
       await api('PUT', '/api/admin/settings', body);
       const ok = document.getElementById('settings-ok');
+      ok.hidden = false;
+      setTimeout(() => { ok.hidden = true; }, 2000);
+      await load();
+    } catch (ex) {
+      alert(ex.message);
+    }
+  });
+
+  // 壁纸设置：只提交壁纸相关字段，其余设置不动
+  document.getElementById('wallpaper-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const body = Object.fromEntries(fd.entries());
+    try {
+      await api('PUT', '/api/admin/settings', body);
+      const ok = document.getElementById('wallpaper-ok');
+      ok.hidden = false;
+      setTimeout(() => { ok.hidden = true; }, 2000);
+      await load();
+    } catch (ex) {
+      alert(ex.message);
+    }
+  });
+
+  // 搜索引擎设置：编辑器不是 input，单独收集成数组提交
+  document.getElementById('engine-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await api('PUT', '/api/admin/settings', { search_engines: collectEngines() });
+      const ok = document.getElementById('engine-ok');
       ok.hidden = false;
       setTimeout(() => { ok.hidden = true; }, 2000);
       await load();
