@@ -399,14 +399,20 @@ async def update_settings(request: Request):
 @router.post("/api/admin/password")
 async def change_password(request: Request):
     user = _guard(request, "write")
+    # 改密码比普通写操作敏感：单独限流，防止拿着会话反复猜原密码
+    security.rate_limit(f"password:{user['id']}", 10)
     body = await request.json()
     old = body.get("old") or ""
     new = body.get("new") or ""
     if len(new) < 8:
         return JSONResponse({"error": "新密码至少 8 位"}, status_code=400)
+    if len(new) > 128:
+        return JSONResponse({"error": "新密码最多 128 位"}, status_code=400)
     row = db.one("SELECT password_hash FROM user WHERE id=?", (user["id"],))
     if not row or not security.verify_password(row["password_hash"], old):
         return JSONResponse({"error": "原密码错误"}, status_code=400)
+    if new == old:
+        return JSONResponse({"error": "新密码不能与原密码相同"}, status_code=400)
     db.run(
         "UPDATE user SET password_hash=? WHERE id=?",
         (security.hash_password(new), user["id"]),

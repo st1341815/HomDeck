@@ -803,6 +803,38 @@
     }
   });
 
+  /* ---------- 账号密码 ---------- */
+
+  const pwForm = document.getElementById('password-form');
+  if (pwForm) {
+    const pwOk = document.getElementById('password-ok');
+    const pwErr = document.getElementById('password-err');
+    const pwSay = (text, isErr) => {
+      pwOk.hidden = !!isErr || !text;
+      pwErr.hidden = !isErr;
+      if (isErr) pwErr.textContent = text;
+      else pwOk.textContent = text;
+    };
+    pwForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = pwForm.elements;
+      const oldPw = f.old.value;
+      const newPw = f.new.value;
+      if (!oldPw) return pwSay('请填写原密码', true);
+      if (newPw.length < 8) return pwSay('新密码至少 8 位', true);
+      if (newPw !== f.confirm.value) return pwSay('两次输入的新密码不一致', true);
+      if (newPw === oldPw) return pwSay('新密码不能与原密码相同', true);
+      pwSay('', false);
+      try {
+        await api('POST', '/api/admin/password', { old: oldPw, new: newPw });
+        pwForm.reset();
+        pwSay('密码已修改，下次登录请使用新密码', false);
+      } catch (ex) {
+        pwSay(ex.message, true);
+      }
+    });
+  }
+
   /* ---------- 备份 ---------- */
 
   document.getElementById('btn-restore').addEventListener('click', async () => {
